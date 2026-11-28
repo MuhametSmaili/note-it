@@ -39,7 +39,7 @@ export const ImageDropzone = ({ droppedImage, clearImage, onDrop }: ImageDropzon
             className="absolute -top-6 -right-2 rounded-md bg-primary"
             onClick={clearImage}
           >
-            <Close />
+            <Close className="text-primary" />
           </button>
           <img ref={preview} alt="Uploaded document" loading="lazy" />
         </div>
@@ -54,7 +54,7 @@ export const ImageDropzone = ({ droppedImage, clearImage, onDrop }: ImageDropzon
           >
             <input {...getInputProps({ "aria-label": "Choose an image" })} />
             <div className="flex flex-col items-center justify-items-center">
-              <Upload />
+              <Upload className="text-brand" />
               <div className="flex w-full items-center text-center text-xl text-primary">
                 {isDragActive ? (
                   " Drop here..."
