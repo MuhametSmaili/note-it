@@ -36,6 +36,7 @@
   --text-color-light2: hsl(var(--color-text-light2));
   --text-color-sidebar-icon: hsl(var(--color-sidebar-icon));
   --text-color-sidebar-accent: hsl(var(--color-sidebar-accent));
+  --text-color-brand: hsl(var(--color-text-brand));
 
   --fill-primary: hsl(var(--color-text-primary));
   --fill-secondary: hsl(var(--color-text-secondary));
@@ -77,6 +78,7 @@
     --palette-red: 4 74% 46%;
     --color-light-blue: 199 64% 73%;
     --color-teal: 191.6 70.1% 43.3%;
+    --color-blue: 200 80.3% 49.8%;
 
     --color-bg-primary: var(--color-gray-100);
     --color-bg-light: var(--color-gray-200);
@@ -88,6 +90,7 @@
     --color-text-body: var(--color-gray-700);
     --color-text-light: var(--color-gray-500);
     --color-text-light2: var(--color-gray-600);
+    --color-text-brand: var(--color-blue);
 
     --color-border-primary: var(--color-gray-400);
 

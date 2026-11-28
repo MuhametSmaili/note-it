@@ -63,7 +63,7 @@ export function SingleNoteFooter({ note, onDeleteNote, onError }: SingleNoteFoot
           className={clsx("hover:scale-90 hover:rotate-12 hover:cursor-pointer")}
           onClick={onFavoriteToggleHandler}
         >
-          {note.isFavorite ? <StarFilledIcon fill="#19A1E5" /> : <StarIcon />}
+          {note.isFavorite ? <StarFilledIcon className="text-brand" /> : <StarIcon />}
         </button>
         <button
           type="button"
