@@ -22,6 +22,7 @@
   --background-color-light: hsl(var(--color-bg-light));
   --background-color-acent: hsl(var(--color-bg-acent));
   --background-color-highlight: hsl(var(--color-bg-highlight));
+  --background-color-sidebar-focus: hsl(var(--color-sidebar-icon) / 10%);
 
   --border-color-primary: hsl(var(--color-border-primary));
   --stroke-primary: hsl(var(--color-border-primary));
@@ -33,6 +34,8 @@
   --text-color-body: hsl(var(--color-text-body));
   --text-color-light: hsl(var(--color-text-light));
   --text-color-light2: hsl(var(--color-text-light2));
+  --text-color-sidebar-icon: hsl(var(--color-sidebar-icon));
+  --text-color-sidebar-accent: hsl(var(--color-sidebar-accent));
 
   --fill-primary: hsl(var(--color-text-primary));
   --fill-secondary: hsl(var(--color-text-secondary));
@@ -73,6 +76,7 @@
     --color-gray-900: 200, 95%, 7%, 1;
     --palette-red: 4 74% 46%;
     --color-light-blue: 199 64% 73%;
+    --color-teal: 191.6 70.1% 43.3%;
 
     --color-bg-primary: var(--color-gray-100);
     --color-bg-light: var(--color-gray-200);
@@ -86,6 +90,9 @@
     --color-text-light2: var(--color-gray-600);
 
     --color-border-primary: var(--color-gray-400);
+
+    --color-sidebar-icon: var(--color-gray-100);
+    --color-sidebar-accent: var(--color-teal);
 
     &[data-theme] {
       background-color: hsl(var(--color-bg-acent));
