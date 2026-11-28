@@ -38,7 +38,9 @@ const Sidebar = () => {
             <Icon
               className={clsx(
                 "transition-[color,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
-                activeTab === index ? "translate-x-1 text-primary [&_.icon-accent]:text-[#219ebc]" : "text-[#f6f8f9]",
+                activeTab === index
+                  ? "translate-x-1 text-primary [&_.icon-accent]:text-sidebar-accent"
+                  : "text-sidebar-icon",
               )}
             />
           </Tab>
