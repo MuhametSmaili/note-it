@@ -10,7 +10,7 @@ const get = vi.fn<(key: keyof LocalStorage) => Promise<Partial<LocalStorage>>>()
 const set = vi.fn<(values: Partial<LocalStorage>) => Promise<void>>();
 const remove = vi.fn<(key: string) => Promise<void>>();
 let useStorage: typeof UseStorage;
-const settings: LocalSettings = { theme: "dark", windowType: "window" };
+const settings: LocalSettings = { theme: "midnight", windowType: "window" };
 
 vi.mock("@platform/extension", () => ({
   platform: {
@@ -56,7 +56,7 @@ it("provides default settings when storage is empty", async () => {
   const { result } = renderHook(() => useStorage("settings"));
 
   await waitFor(() => expect(get).toHaveBeenCalled());
-  expect(result.current[0]).toEqual({ theme: "light", windowType: "popup" });
+  expect(result.current[0]).toEqual({ theme: "system", windowType: "popup" });
 });
 
 it("ignores changes from other storage areas", async () => {
@@ -80,7 +80,7 @@ it("keeps a newer local change when the initial read resolves late", async () =>
   await act(async () => {
     listeners.forEach((listener) => listener({ settings: { newValue: settings } }, "local"));
   });
-  await act(async () => initial.resolve({ settings: { theme: "dim" } }));
+  await act(async () => initial.resolve({ settings: { theme: "dusk" } }));
 
   expect(result.current[0]).toEqual(settings);
 });
@@ -109,7 +109,7 @@ it("propagates write failures and preserves the stored snapshot", async () => {
   const { result } = renderHook(() => useStorage("settings"));
   await waitFor(() => expect(result.current[0]).toEqual(settings));
 
-  const writing = result.current[1]({ theme: "dim" });
+  const writing = result.current[1]({ theme: "dusk" });
 
   await expect(writing).rejects.toThrow(failure);
   expect(result.current[0]).toEqual(settings);

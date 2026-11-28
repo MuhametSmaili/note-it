@@ -33,7 +33,7 @@ vi.mock("@platform/extension", () => ({
 beforeEach(async () => {
   vi.resetModules();
   vi.resetAllMocks();
-  mocks.getSettings.mockResolvedValue({ theme: "light", windowType: "popup" });
+  mocks.getSettings.mockResolvedValue({ theme: "white", windowType: "popup" });
   await import("../context-menu");
   await vi.waitUntil(() => mocks.setPopup.mock.calls.length > 0);
 });
@@ -44,7 +44,7 @@ it("configures browser-managed popup opening when the background starts", () => 
 });
 
 it("restores window mode on browser startup", async () => {
-  mocks.getSettings.mockResolvedValue({ theme: "light", windowType: "window" });
+  mocks.getSettings.mockResolvedValue({ theme: "white", windowType: "window" });
   const startup = mocks.onStartup.mock.calls[0]?.[0];
   if (!startup) throw new Error("Missing startup listener.");
 

@@ -34,7 +34,7 @@ export async function seedStorage(serviceWorker: Worker, values: Record<string, 
   await serviceWorker.evaluate(installNotesStorage);
   await serviceWorker.evaluate(() => noteItTestStorage.reset());
   await serviceWorker.evaluate((stored) => chrome.storage.local.set(stored), {
-    settings: { theme: "light", windowType: "window" },
+    settings: { theme: "white", windowType: "window" },
     currentNote: { id: undefined, title: "Default", isFavorite: false, noteContent: "" },
     notes: [],
     ...values,
