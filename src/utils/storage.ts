@@ -1,3 +1,4 @@
+import type { EditorAppearance } from "./editor-appearance";
 import type { Screenshot } from "./types/screenshot";
 import { platform } from "@platform/extension";
 
@@ -9,7 +10,7 @@ export function isTheme(value: unknown): value is Theme {
   return themes.some((theme) => theme === value);
 }
 
-export type LocalSettings = {
+export type LocalSettings = Partial<EditorAppearance> & {
   theme: Theme;
   windowType?: "popup" | "window";
 };

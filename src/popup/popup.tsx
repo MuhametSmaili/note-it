@@ -1,4 +1,5 @@
 import "@styles/scrollbar.css";
+import "@styles/fonts.css";
 import "@styles/tailwind.css";
 import { rootRender } from "@utils/render";
 import { preloadSettings } from "@hooks/use-storage.hook";

@@ -3,6 +3,7 @@ import { chosenTheme, resolveTheme, usePrefersDark } from "@hooks/use-theme.hook
 import ColorPalette from "@icons/color-palette.svg";
 import { isTheme } from "@utils/storage";
 import type { Theme } from "@utils/storage";
+import { EditorSettings } from "./components/editor-settings";
 
 const themes: { name: Theme; displayName: string; title?: string }[] = [
   { name: "white", displayName: "White" },
@@ -20,7 +21,9 @@ export function Settings() {
   const onThemeChange = (event: React.FormEvent<HTMLInputElement>) => {
     const theme = event.currentTarget.value;
     if (!isTheme(theme)) return;
-    setSettings({ ...settings, theme }).catch((error: unknown) => console.error("Cannot save theme:", error));
+    setSettings((current) => ({ ...current, theme })).catch((error: unknown) =>
+      console.error("Cannot save theme:", error),
+    );
   };
 
   return (
@@ -45,6 +48,7 @@ export function Settings() {
           ))}
         </ul>
       </fieldset>
+      <EditorSettings />
     </div>
   );
 }

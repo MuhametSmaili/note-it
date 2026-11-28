@@ -1,11 +1,16 @@
+.ProseMirror,
+.editor-preview {
+  font-family: var(--editor-font, var(--font-sans));
+  font-size: var(--editor-font-size, 1rem);
+  line-height: var(--editor-line-spacing, 1.5);
+  @apply text-body;
+}
+
 .ProseMirror {
-  font-family: "Poppins", sans-serif;
   min-height: 480px;
   max-height: calc(100vh - 70px);
   overflow-y: auto;
-  padding-right: 5px;
-  font-size: 1rem;
-  @apply border-none text-body;
+  @apply border-none;
 }
 
 .ProseMirror-focused {
@@ -13,8 +18,8 @@
   outline: none;
 }
 
-.ProseMirror p {
-  margin-top: 2px;
+:is(.ProseMirror, .editor-preview) p {
+  margin-top: var(--editor-paragraph-spacing, 2px);
 }
 
 .ProseMirror.ProseMirror-focused {
@@ -41,16 +46,27 @@
   @apply ml-5 border-l-2 border-solid border-primary pl-7 text-light2 italic;
 }
 
-.ProseMirror h1 {
-  @apply text-xl font-bold text-light;
+:is(.ProseMirror, .editor-preview) :is(h1, h2, h3) {
+  line-height: 1.3;
+  margin-top: calc(var(--editor-paragraph-spacing, 2px) + 4px);
+  color: var(--editor-heading-color, hsl(var(--color-text-primary)));
+  @apply font-bold;
 }
 
-.ProseMirror h2 {
-  @apply text-md font-bold text-light;
+:is(.ProseMirror, .editor-preview) h1 {
+  font-size: 1.728em;
 }
 
-.ProseMirror h3 {
-  @apply text-sm font-bold text-light;
+:is(.ProseMirror, .editor-preview) h2 {
+  font-size: 1.44em;
+}
+
+:is(.ProseMirror, .editor-preview) h3 {
+  font-size: 1.2em;
+}
+
+:is(.ProseMirror, .editor-preview) > :first-child {
+  margin-top: 0;
 }
 
 .ProseMirror a {
@@ -60,4 +76,17 @@
 
 .ProseMirror a:hover {
   cursor: pointer;
+}
+
+@utility note-editor {
+  & .ProseMirror {
+    padding-left: max(0px, calc((100% - var(--editor-max-width, 100%)) / 2));
+    padding-right: max(5px, calc((100% - var(--editor-max-width, 100%)) / 2));
+  }
+}
+
+@utility editor-preview {
+  max-width: var(--editor-max-width, 100%);
+  margin-inline: auto;
+  overflow: hidden;
 }

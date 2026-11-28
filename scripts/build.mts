@@ -22,6 +22,16 @@ await Promise.all([
     .map((file) => copyFile(path.join(coreDirectory, file), new URL(file, libraries))),
 ]);
 
+const licenses = new URL("../build/.shared/licenses/", import.meta.url);
+await mkdir(licenses, { recursive: true });
+await Promise.all(
+  [
+    ["@fontsource-variable/figtree", "figtree"],
+    ["@fontsource-variable/newsreader", "newsreader"],
+    ["@fontsource/ibm-plex-mono", "ibm-plex-mono"],
+  ].map(([font, name]) => copyFile(require.resolve(`${font}/LICENSE`), new URL(`${name}-OFL.txt`, licenses))),
+);
+
 const targets = ["chrome", "firefox"] as const;
 const shared = new URL("../build/.shared/", import.meta.url);
 const manifestDirectory = new URL("../manifests/", import.meta.url);

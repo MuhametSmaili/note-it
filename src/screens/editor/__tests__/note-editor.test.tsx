@@ -32,6 +32,7 @@ vi.mock("@app/notes", () => ({
   },
 }));
 vi.mock("@app/providers/active-tab.provider", () => ({ useTab: () => ({ dispatch: storage.dispatch }) }));
+vi.mock("@hooks/use-editor-appearance.hook", () => ({ useEditorStyle: () => ({}) }));
 vi.mock("../components/menu-bar/menu-bar", () => ({
   MenuBar: ({ editor, onSave }: { editor: Editor; onSave: () => void }) => (
     <>
