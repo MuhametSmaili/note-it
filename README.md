@@ -54,3 +54,5 @@ Pull requests targeting `main` and pushes to `main` run CI tests and a productio
 To prepare a release, run **Chrome extension release** manually from `main` with the proposed `vX.Y.Z` tag. This checks the Store version and builds the Chrome ZIP for review.
 
 To release, publish a stable GitHub Release for that tag on `main`. Actions tests the tagged commit and attaches the ZIP and checksum. After it verifies the attachment, it submits the same ZIP to the Chrome Web Store for review. An approved update stays staged until you publish it in the Store dashboard.
+
+If Chrome submission fails after the ZIP was attached, run **Chrome extension release** manually from `main` with the same tag and **Submit the ZIP already attached to a published GitHub Release for staged review** selected. This verifies the checksum and uses the existing ZIP.

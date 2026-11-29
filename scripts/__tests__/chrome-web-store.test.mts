@@ -48,6 +48,23 @@ it("reports when the service account cannot access the Store listing", async () 
   await expect(checkChromeRelease("v1.4.0")).rejects.toThrow("Chrome Web Store fetchStatus failed (HTTP 403)");
 });
 
+it("reports Google's upload rejection without exposing the access token or control characters", async () => {
+  const google = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json(published))
+    .mockResolvedValueOnce(
+      Response.json(
+        { error: { status: "INVALID_ARGUMENT", message: "Invalid package.\nRequest token: test-token\u0007" } },
+        { status: 400 },
+      ),
+    );
+
+  await expect(stageChromeRelease("v1.4.0", archive)).rejects.toThrow(
+    "Chrome Web Store upload failed (HTTP 400): INVALID_ARGUMENT: Invalid package. Request token: [redacted]",
+  );
+  expect(google).toHaveBeenCalledTimes(2);
+});
+
 it("rejects a release that does not increase the Store version", async () => {
   vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json(published));
 

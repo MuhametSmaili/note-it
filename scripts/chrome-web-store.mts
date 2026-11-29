@@ -28,6 +28,24 @@ function jsonObject(value: unknown): Record<string, unknown> {
   return { ...value };
 }
 
+async function storeErrorDetail(response: Response, token: string): Promise<string> {
+  const body: unknown = await response.json().catch(() => null);
+  if (typeof body !== "object" || body === null || !("error" in body)) return "";
+  const error = body.error;
+  if (typeof error !== "object" || error === null) return "";
+  const detail = [
+    "status" in error && typeof error.status === "string" ? error.status : "",
+    "message" in error && typeof error.message === "string" ? error.message : "",
+  ]
+    .filter(Boolean)
+    .join(": ")
+    .replaceAll(token, "[redacted]")
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ")
+    .trim()
+    .slice(0, 500);
+  return detail;
+}
+
 async function storeRequest(operation: "fetchStatus" | "upload" | "publish", body?: BodyInit) {
   const publisherId = requiredEnv("CHROME_WEB_STORE_PUBLISHER_ID");
   const token = requiredEnv("CHROME_WEB_STORE_ACCESS_TOKEN");
@@ -43,7 +61,10 @@ async function storeRequest(operation: "fetchStatus" | "upload" | "publish", bod
     redirect: "error",
     signal: AbortSignal.timeout(60_000),
   });
-  if (!response.ok) throw new Error(`Chrome Web Store ${operation} failed (HTTP ${response.status}).`);
+  if (!response.ok) {
+    const detail = await storeErrorDetail(response, token);
+    throw new Error(`Chrome Web Store ${operation} failed (HTTP ${response.status})${detail ? `: ${detail}` : "."}`);
+  }
   return jsonObject(await response.json());
 }
 
