@@ -4,7 +4,6 @@ import { releaseVersion } from "../release-version.mts";
 
 const publisher = "test-publisher";
 const item = "gkfjolpbhbinhoaehiejoglclongclld";
-const scope = "https://www.googleapis.com/auth/chromewebstore";
 const published = {
   itemId: item,
   publishedItemRevisionStatus: {
@@ -15,9 +14,7 @@ const published = {
 
 beforeEach(() => {
   vi.stubEnv("CHROME_WEB_STORE_PUBLISHER_ID", publisher);
-  vi.stubEnv("GOOGLE_CLIENT_ID", "test-client");
-  vi.stubEnv("GOOGLE_CLIENT_SECRET", "test-secret");
-  vi.stubEnv("GOOGLE_REFRESH_TOKEN", "test-refresh-token");
+  vi.stubEnv("CHROME_WEB_STORE_ACCESS_TOKEN", "test-token");
 });
 
 afterEach(() => {
@@ -25,49 +22,39 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("exchanges the refresh token and only reads the item's status", async () => {
-  const google = vi
-    .spyOn(globalThis, "fetch")
-    .mockResolvedValueOnce(Response.json({ access_token: "test-token", scope }))
-    .mockResolvedValueOnce(Response.json(published));
+it("only reads the item's status with the service account access token", async () => {
+  const google = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json(published));
 
   await expect(checkChromeRelease("v1.4.0")).resolves.toMatchObject({
     version: "1.4.0",
     publishedVersions: ["1.3.0"],
   });
-  expect(google).toHaveBeenCalledTimes(2);
-  expect(google).toHaveBeenNthCalledWith(
-    2,
+  expect(google).toHaveBeenCalledTimes(1);
+  expect(google).toHaveBeenCalledWith(
     `https://chromewebstore.googleapis.com/v2/publishers/${publisher}/items/${item}:fetchStatus`,
-    expect.objectContaining({ headers: { Authorization: "Bearer test-token" } }),
+    expect.objectContaining({ method: "GET", headers: { Authorization: "Bearer test-token" } }),
   );
 });
 
-it("rejects a refresh token with read-only access", async () => {
-  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-    Response.json({ access_token: "test-token", scope: `${scope}.readonly` }),
-  );
+it("reports when the service account cannot access the Store listing", async () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({}, { status: 403 }));
 
-  await expect(checkChromeRelease("v1.4.0")).rejects.toThrow("must grant the Chrome Web Store publishing scope");
+  await expect(checkChromeRelease("v1.4.0")).rejects.toThrow("Chrome Web Store status check failed (HTTP 403)");
 });
 
 it("rejects a release that does not increase the Store version", async () => {
-  vi.spyOn(globalThis, "fetch")
-    .mockResolvedValueOnce(Response.json({ access_token: "test-token", scope }))
-    .mockResolvedValueOnce(Response.json(published));
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json(published));
 
   await expect(checkChromeRelease("v1.3.0")).rejects.toThrow("must be greater than Store version 1.3.0");
 });
 
 it("rejects a release while a Chrome submission is in review", async () => {
-  vi.spyOn(globalThis, "fetch")
-    .mockResolvedValueOnce(Response.json({ access_token: "test-token", scope }))
-    .mockResolvedValueOnce(
-      Response.json({
-        ...published,
-        submittedItemRevisionStatus: { state: "PENDING_REVIEW", distributionChannels: [{ crxVersion: "1.3.1" }] },
-      }),
-    );
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    Response.json({
+      ...published,
+      submittedItemRevisionStatus: { state: "PENDING_REVIEW", distributionChannels: [{ crxVersion: "1.3.1" }] },
+    }),
+  );
 
   await expect(checkChromeRelease("v1.4.0")).rejects.toThrow("has an outstanding submission");
 });

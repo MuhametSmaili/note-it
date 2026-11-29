@@ -3,7 +3,6 @@ import { compareChromeVersions, releaseVersion } from "./release-version.mts";
 
 const itemId = "gkfjolpbhbinhoaehiejoglclongclld";
 const completedSubmissions = new Set(["REJECTED", "CANCELLED"]);
-const publishScope = "https://www.googleapis.com/auth/chromewebstore";
 
 function requiredEnv(name: string): string {
   const value = process.env[name];
@@ -18,39 +17,17 @@ function jsonObject(value: unknown): Record<string, unknown> {
   return { ...value };
 }
 
-async function googleRequest(action: string, url: string, request: RequestInit): Promise<Record<string, unknown>> {
-  const response = await fetch(url, { ...request, redirect: "error", signal: AbortSignal.timeout(30_000) });
-  if (!response.ok) {
-    const result: unknown = await response.json().catch(() => null);
-    const reason = result && typeof result === "object" && "error" in result ? result.error : undefined;
-    const code = typeof reason === "string" && /^[a-z_]+$/.test(reason) ? `: ${reason}` : "";
-    throw new Error(`${action} failed (HTTP ${response.status}${code}).`);
-  }
-  return jsonObject(await response.json());
-}
-
 async function fetchStoreStatus(publisherId: string): Promise<Record<string, unknown>> {
-  const credentials = new URLSearchParams({
-    client_id: requiredEnv("GOOGLE_CLIENT_ID"),
-    client_secret: requiredEnv("GOOGLE_CLIENT_SECRET"),
-    refresh_token: requiredEnv("GOOGLE_REFRESH_TOKEN"),
-    grant_type: "refresh_token",
+  const token = requiredEnv("CHROME_WEB_STORE_ACCESS_TOKEN");
+  const resource = `publishers/${encodeURIComponent(publisherId)}/items/${itemId}`;
+  const response = await fetch(`https://chromewebstore.googleapis.com/v2/${resource}:fetchStatus`, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${token}` },
+    redirect: "error",
+    signal: AbortSignal.timeout(30_000),
   });
-  const token = await googleRequest("Google token exchange", "https://oauth2.googleapis.com/token", {
-    method: "POST",
-    body: credentials,
-  });
-  if (typeof token.access_token !== "string" || !token.access_token) {
-    throw new Error("Google did not return an access token.");
-  }
-  if (typeof token.scope !== "string" || !token.scope.split(/\s+/).includes(publishScope)) {
-    throw new Error("The Google refresh token must grant the Chrome Web Store publishing scope.");
-  }
-  return googleRequest(
-    "Chrome Web Store status check",
-    `https://chromewebstore.googleapis.com/v2/publishers/${encodeURIComponent(publisherId)}/items/${itemId}:fetchStatus`,
-    { headers: { Authorization: `Bearer ${token.access_token}` } },
-  );
+  if (!response.ok) throw new Error(`Chrome Web Store status check failed (HTTP ${response.status}).`);
+  return jsonObject(await response.json());
 }
 
 function revisionVersions(revision: unknown): string[] {
