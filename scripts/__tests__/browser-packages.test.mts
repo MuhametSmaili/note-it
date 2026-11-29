@@ -8,6 +8,8 @@ it("packages browser-specific backgrounds with the same shared assets", async ()
   const firefox: unknown = JSON.parse(await readFile(new URL("firefox/manifest.json", root), "utf8"));
   const base: unknown = JSON.parse(await readFile(new URL("../../manifests/base.json", import.meta.url), "utf8"));
   if (!base || typeof base !== "object" || Array.isArray(base)) throw new Error("Invalid base manifest.");
+  const tag = process.env.EXTENSION_RELEASE_TAG;
+  const expected = tag === undefined ? base : { ...base, version: tag.slice(1) };
 
   expect(chrome).toMatchObject({
     background: { service_worker: "background.js" },
@@ -30,12 +32,24 @@ it("packages browser-specific backgrounds with the same shared assets", async ()
   });
   expect(firefox).not.toHaveProperty("minimum_chrome_version");
   expect(firefox).not.toHaveProperty("background.service_worker");
-  expect(chrome).toMatchObject(base);
-  expect(firefox).toMatchObject(base);
+  expect(chrome).toMatchObject(expected);
+  expect(firefox).toMatchObject(expected);
 
   const files = (await readdir(new URL("chrome/", root), { recursive: true, withFileTypes: true }))
     .filter((entry) => entry.isFile() && entry.name !== "manifest.json")
     .map((entry) => path.relative(new URL("chrome/", root).pathname, path.join(entry.parentPath, entry.name)));
+  const icons = {
+    "16": "icon/16x16.png",
+    "32": "icon/32x32.png",
+    "48": "icon/48x48.png",
+    "128": "icon/128x128.png",
+  };
+  const resources = ["libraries/worker.min.js", "frame-content.html"];
+  expect(chrome).toMatchObject({
+    icons,
+    web_accessible_resources: [{ resources, matches: ["<all_urls>"] }],
+  });
+  expect(files).toEqual(expect.arrayContaining([...Object.values(icons), ...resources]));
   for (const file of files) {
     expect(await readFile(new URL(`firefox/${file}`, root))).toEqual(await readFile(new URL(`chrome/${file}`, root)));
   }

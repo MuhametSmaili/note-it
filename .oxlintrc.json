@@ -43,11 +43,13 @@
     "conventions/directories": "error",
     "conventions/type-names": "error",
     "conventions/function-names": "error",
+    "conventions/no-function-comments": "error",
     "unicorn/filename-case": ["error", { "case": "kebabCase", "multipleFileExtensions": false }],
     "react/react-in-jsx-scope": "off",
     "import/no-unassigned-import": "off",
     "import/no-named-as-default": "off",
     "import/no-cycle": "error",
+    "import/no-duplicates": "error",
     "architecture/dependencies": "error",
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
@@ -65,6 +67,7 @@
     "react/use-memo": "error",
     "react/void-use-memo": "error",
     "react/button-has-type": "error",
+    "react/no-array-index-key": "error",
     "typescript/no-floating-promises": ["error", { "ignoreVoid": false }],
     "typescript/no-misused-promises": "error",
     "typescript/no-unsafe-assignment": "error",
@@ -75,6 +78,7 @@
     "typescript/only-throw-error": "error",
     "typescript/prefer-promise-reject-errors": "error",
     "typescript/switch-exhaustiveness-check": "error",
+    "typescript/no-deprecated": "error",
     "typescript/no-explicit-any": "error",
     "typescript/no-non-null-assertion": "error",
     "typescript/consistent-type-imports": "error"
@@ -83,6 +87,7 @@
     {
       "files": ["src/**/*.{ts,tsx}"],
       "rules": {
+        "conventions/no-raw-colors": "error",
         "better-tailwindcss/no-unknown-classes": "error",
         "better-tailwindcss/no-conflicting-classes": "error",
         "better-tailwindcss/no-concatenated-classes": "error"
@@ -183,6 +188,7 @@
         "vitest/expect-expect": "error",
         "vitest/no-commented-out-tests": "error",
         "vitest/no-conditional-expect": "error",
+        "vitest/no-identical-title": "error",
         "vitest/require-mock-type-parameters": "error",
         "vitest/valid-expect": "error",
         "vitest/valid-expect-in-promise": "error"

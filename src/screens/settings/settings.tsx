@@ -18,7 +18,7 @@ export function Settings() {
   const chosen = chosenTheme(settings.theme);
   const systemTheme = resolveTheme("system", usePrefersDark());
 
-  const onThemeChange = (event: React.FormEvent<HTMLInputElement>) => {
+  const onThemeChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const theme = event.currentTarget.value;
     if (!isTheme(theme)) return;
     setSettings((current) => ({ ...current, theme })).catch((error: unknown) =>
@@ -54,7 +54,7 @@ export function Settings() {
 }
 
 type ApperanceItemProps = {
-  onChange: (e: React.FormEvent<HTMLInputElement>) => void;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   checked: boolean;
   name: string;
   displayName: string;

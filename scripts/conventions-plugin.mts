@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { Context, ESTree, Plugin, Visitor } from "@oxlint/plugins";
+import { rawColors } from "./color-values.mts";
 
 function directories(context: Context): Visitor {
   return {
@@ -49,11 +50,26 @@ function functionNames(context: Context): Visitor {
   };
 }
 
+function noFunctionComments(context: Context): Visitor {
+  const reported = new Set<number>();
+  const directive = /^(?:oxlint-(?:disable(?:-next-line|-line)?|enable)\b|@ts-(?:expect-error|ignore)\b)/;
+  const check = (node: ESTree.Function | ESTree.ArrowFunctionExpression) => {
+    for (const comment of context.sourceCode.getCommentsInside(node)) {
+      if (reported.has(comment.start) || directive.test(comment.value.trim())) continue;
+      reported.add(comment.start);
+      context.report({ loc: comment.loc, message: "Keep comments outside function bodies." });
+    }
+  };
+  return { FunctionDeclaration: check, FunctionExpression: check, ArrowFunctionExpression: check };
+}
+
 export default {
   meta: { name: "conventions" },
   rules: {
     directories: { meta: { schema: [] }, create: directories },
     "type-names": { meta: { schema: [] }, create: typeNames },
     "function-names": { meta: { schema: [] }, create: functionNames },
+    "no-function-comments": { meta: { schema: [] }, create: noFunctionComments },
+    "no-raw-colors": { meta: { schema: [] }, create: rawColors },
   },
 } satisfies Plugin;

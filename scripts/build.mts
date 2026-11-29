@@ -4,8 +4,11 @@ import path from "node:path";
 import { build } from "vite";
 import type { Plugin } from "vite";
 import pages, { scriptConfig } from "../vite.config.mts";
+import { releaseVersion } from "./release-version.mts";
 
 const watch = process.argv.includes("--watch");
+const tag = process.env.EXTENSION_RELEASE_TAG;
+const version = tag === undefined ? undefined : releaseVersion(tag);
 
 await rm(new URL("../build", import.meta.url), { recursive: true, force: true });
 
@@ -48,8 +51,9 @@ const publishPackages = async () => {
     targets.map(async (target) => {
       const overrides = await readManifest(target);
       const output = new URL(`../build/${target}/`, import.meta.url);
+      const manifest = { ...base, ...overrides, ...(version === undefined ? {} : { version }) };
       await cp(shared, output, { recursive: true });
-      await writeFile(new URL("manifest.json", output), `${JSON.stringify({ ...base, ...overrides }, null, 2)}\n`);
+      await writeFile(new URL("manifest.json", output), `${JSON.stringify(manifest, null, 2)}\n`);
     }),
   );
 };

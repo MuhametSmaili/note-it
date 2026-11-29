@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { lint } from "./lint-fixture.mts";
+import { lintColors } from "../lint-colors.mts";
 
 it.each([
   ["camelCase function", "src/utils/probe.ts", "export const saveNote = () => 1;"],
@@ -34,6 +35,21 @@ it.each([
     "class map",
     "src/components/probe.ts",
     'export const variantClasses = { primary: "bg-primary text-body", active: "bg-highlight" };',
+  ],
+  [
+    "public function documentation",
+    "src/utils/probe.ts",
+    "/** Get the value. */\nexport function read() { return 1; }",
+  ],
+  [
+    "function tooling directive",
+    "src/utils/probe.ts",
+    "export function read() {\n// @ts-expect-error: Test an invalid value.\nreturn 1();\n}",
+  ],
+  [
+    "color references and non-style strings",
+    "src/components/probe.tsx",
+    'export const NoteCard = () => <a href="#abc" className="bg-[hsl(var(--color-bg-primary))]" style={{ color: "var(--color-text-body)" }}>red</a>;',
   ],
 ])("allows %s", async (_name, filename, code) => {
   const result = await lint(filename, code);
@@ -93,6 +109,42 @@ it.each([
     "better-tailwindcss(no-unknown-classes)",
   ],
   [
+    "function body comment",
+    "src/utils/probe.ts",
+    "export function read() { /* One value. */ return 1; }",
+    "conventions(no-function-comments)",
+  ],
+  [
+    "comment in arrow function JSX",
+    "src/components/probe.tsx",
+    "export const NoteCard = () => <div>{/* Remove this text. */}</div>;",
+    "conventions(no-function-comments)",
+  ],
+  [
+    "hex color in a Tailwind class",
+    "src/components/probe.tsx",
+    'export const NoteCard = () => <div className="hover:bg-[#abc]/50" />;',
+    "conventions(no-raw-colors)",
+  ],
+  [
+    "named color in a Tailwind class map",
+    "src/components/probe.ts",
+    'export const variantClasses = { primary: "bg-[rebeccapurple]" };',
+    "conventions(no-raw-colors)",
+  ],
+  [
+    "color function in an inline style",
+    "src/components/probe.tsx",
+    'export const NoteCard = () => <div style={{ backgroundColor: "oklch(0.7 0.2 20)" }} />;',
+    "conventions(no-raw-colors)",
+  ],
+  [
+    "named color in an SVG attribute",
+    "src/components/probe.tsx",
+    'export const NoteCard = () => <svg><path fill="blue" /></svg>;',
+    "conventions(no-raw-colors)",
+  ],
+  [
     "parameter limit",
     "src/utils/probe.ts",
     "export const sum = (a: number, b: number, c: number, d: number) => a + b + c + d;",
@@ -123,4 +175,30 @@ it.each([
     status: 1,
     report: { diagnostics: expect.arrayContaining([expect.objectContaining({ code: rule })]) },
   });
+});
+
+it("allows raw colors in the shared palette and color references in rules", () => {
+  const css = `
+    :root { --palette-test: #abc; }
+    @utility probe {
+      background: linear-gradient(transparent, hsl(var(--palette-test) / 50%));
+      color: currentColor;
+      font-family: red;
+      fill: url(#abc);
+    }
+  `;
+
+  expect(lintColors("src/styles/tailwind.css", css)).toEqual([]);
+});
+
+it.each([
+  ["named color", "background: linear-gradient(var(--color-bg-primary), red);"],
+  ["hex color", "color: #abcd;"],
+  ["color function", "color: oklch(0.7 0.2 20);"],
+  ["fallback color", "color: var(--color-text-body, #000);"],
+  ["local palette", "--palette-test: #abc;"],
+])("rejects a stylesheet %s outside the shared palette", (_name, declaration) => {
+  expect(lintColors("src/styles/probe.css", `.probe { ${declaration} }`)).toEqual([
+    expect.stringContaining("Use a color token from src/styles/tailwind.css."),
+  ]);
 });

@@ -58,12 +58,12 @@
   ::after,
   ::backdrop,
   ::file-selector-button {
-    border-color: #e5e7eb;
+    border-color: var(--palette-gray-200);
   }
 
   input::placeholder,
   textarea::placeholder {
-    color: #9ca3af;
+    color: var(--palette-gray-400);
   }
 
   button:not(:disabled),
@@ -74,6 +74,8 @@
   :root {
     --palette-white: 100 100% 100%;
     --palette-black: 0 0% 0%;
+    --palette-gray-200: #e5e7eb;
+    --palette-gray-400: #9ca3af;
     --palette-slate-50: 200 20% 97%;
     --palette-slate-100: 200 20% 94%;
     --palette-slate-200: 202 44% 90%;
@@ -257,6 +259,10 @@
     bottom: -10px;
     background: radial-gradient(circle at 0 100%, transparent 10px, hsl(var(--color-bg-primary)) 10.5px);
   }
+}
+
+@utility crop-area-shadow {
+  box-shadow: 0 0 0 50000px hsl(var(--palette-black) / 50%);
 }
 
 @utility cursor-custom {
