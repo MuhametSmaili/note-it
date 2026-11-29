@@ -54,13 +54,29 @@ it("reports Google's upload rejection without exposing the access token or contr
     .mockResolvedValueOnce(Response.json(published))
     .mockResolvedValueOnce(
       Response.json(
-        { error: { status: "INVALID_ARGUMENT", message: "Invalid package.\nRequest token: test-token\u0007" } },
+        {
+          error: {
+            status: "INVALID_ARGUMENT",
+            message: "Invalid package.\nCheck the additional details.",
+            details: [
+              {
+                "@type": "type.googleapis.com/google.rpc.BadRequest",
+                fieldViolations: [
+                  { field: "manifest", description: "Invalid manifest field.\nRequest token: test-token" },
+                ],
+              },
+            ],
+          },
+        },
         { status: 400 },
       ),
     );
 
-  await expect(stageChromeRelease("v1.4.0", archive)).rejects.toThrow(
-    "Chrome Web Store upload failed (HTTP 400): INVALID_ARGUMENT: Invalid package. Request token: [redacted]",
+  await expect(stageChromeRelease("v1.4.0", archive)).rejects.toHaveProperty(
+    "message",
+    "Chrome Web Store upload failed (HTTP 400): INVALID_ARGUMENT: Invalid package. Check the additional details. " +
+      'Details: [{"@type":"type.googleapis.com/google.rpc.BadRequest",' +
+      '"fieldViolations":[{"field":"manifest","description":"Invalid manifest field.\\nRequest token: [redacted]"}]}]',
   );
   expect(google).toHaveBeenCalledTimes(2);
 });
