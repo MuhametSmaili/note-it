@@ -1,0 +1,121 @@
+name: Release preflight
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Proposed release tag (vX.Y.Z). The tag does not need to exist."
+        required: true
+        type: string
+      rehearse_github_release:
+        description: "Attach the ZIP to a new draft GitHub Release for this run."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  EXTENSION_RELEASE_TAG: ${{ inputs.tag }}
+
+jobs:
+  verify-store:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      - name: Verify Chrome Web Store access and version
+        env:
+          CHROME_WEB_STORE_PUBLISHER_ID: ${{ vars.CHROME_WEB_STORE_PUBLISHER_ID }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+        run: node scripts/check-chrome-release.mts | tee -a "$GITHUB_STEP_SUMMARY"
+
+  verify-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Require the main branch
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Select main when running the release preflight."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install-deps firefox
+      - uses: browser-actions/setup-firefox@v1
+        id: firefox
+        with:
+          firefox-version: latest
+      - name: Build and test the proposed release
+        env:
+          FIREFOX_BIN: ${{ steps.firefox.outputs.firefox-path }}
+        run: npm run test:extension
+      - name: Package the tested Chrome build
+        working-directory: build/chrome
+        run: |
+          output="$RUNNER_TEMP/chrome-release"
+          archive="note-it-${EXTENSION_RELEASE_TAG#v}-chrome.zip"
+          mkdir -p "$output"
+          find . -type f -print | LC_ALL=C sort | zip -X -q "$output/$archive" -@
+          unzip -tq "$output/$archive"
+          unzip -p "$output/$archive" manifest.json >/dev/null
+          cd "$output"
+          sha256sum "$archive" > SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: chrome-release-preflight
+          path: ${{ runner.temp }}/chrome-release/
+          if-no-files-found: error
+
+  rehearse-github-release:
+    if: inputs.rehearse_github_release
+    needs: verify-package
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: chrome-release-preflight
+          path: ${{ runner.temp }}/chrome-release
+      - name: Create a draft and verify the attached ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          directory="$RUNNER_TEMP/chrome-release"
+          archive="note-it-${EXTENSION_RELEASE_TAG#v}-chrome.zip"
+          draft_tag="preflight-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          (cd "$directory" && sha256sum --check SHA256SUMS)
+
+          url=$(gh release create "$draft_tag" "$directory/$archive" "$directory/SHA256SUMS" \
+            --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --latest=false \
+            --title "Release preflight for $EXTENSION_RELEASE_TAG (draft)" \
+            --notes "Test release attachment for $EXTENSION_RELEASE_TAG. Keep this release as a draft.")
+
+          is_draft=$(gh release view "$draft_tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft')
+          test "$is_draft" = "true"
+          gh release download "$draft_tag" --repo "$GITHUB_REPOSITORY" \
+            --pattern "$archive" --dir "$RUNNER_TEMP/rehearsal-download"
+          cmp "$directory/$archive" "$RUNNER_TEMP/rehearsal-download/$archive"
+          printf 'GitHub draft and matching ZIP verified: %s\n' "$url" | tee -a "$GITHUB_STEP_SUMMARY"
