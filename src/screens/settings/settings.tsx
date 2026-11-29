@@ -1,17 +1,25 @@
 import { useStorage } from "@hooks/use-storage.hook";
+import { chosenTheme, resolveTheme, usePrefersDark } from "@hooks/use-theme.hook";
 import ColorPalette from "@icons/color-palette.svg";
+import { isTheme } from "@utils/storage";
+import type { Theme } from "@utils/storage";
 
-const themes = [
-  { name: "light", displayName: "Light" },
-  { name: "dim", displayName: "Dim" },
-  { name: "dark", displayName: "Dark" },
+const themes: { name: Theme; displayName: string; title?: string }[] = [
+  { name: "white", displayName: "White" },
+  { name: "sepia", displayName: "Sepia", title: "Warm paper with brown ink" },
+  { name: "dusk", displayName: "Dusk" },
+  { name: "midnight", displayName: "Midnight" },
+  { name: "black", displayName: "Black", title: "True black, easiest on OLED screens" },
+  { name: "system", displayName: "System", title: "Follows your computer's light or dark mode" },
 ];
 export function Settings() {
   const [settings, setSettings] = useStorage("settings");
+  const chosen = chosenTheme(settings.theme);
+  const systemTheme = resolveTheme("system", usePrefersDark());
 
   const onThemeChange = (event: React.FormEvent<HTMLInputElement>) => {
     const theme = event.currentTarget.value;
-    if (theme !== "light" && theme !== "dim" && theme !== "dark") return;
+    if (!isTheme(theme)) return;
     setSettings({ ...settings, theme }).catch((error: unknown) => console.error("Cannot save theme:", error));
   };
 
@@ -21,18 +29,22 @@ export function Settings() {
         <ColorPalette />
         Appearance settings
       </h2>
-      <ul className="flex flex-wrap items-start gap-3">
-        {themes.map((t) => (
-          <li key={t.name} data-theme={t.name}>
-            <ApperanceItem
-              checked={settings.theme === t.name}
-              displayName={t.displayName}
-              name={t.name}
-              onChange={onThemeChange}
-            />
-          </li>
-        ))}
-      </ul>
+      <fieldset>
+        <legend className="sr-only">Theme</legend>
+        <ul className="flex flex-wrap items-start gap-3">
+          {themes.map((t) => (
+            <li key={t.name} data-theme={t.name === "system" ? systemTheme : t.name}>
+              <ApperanceItem
+                checked={chosen === t.name}
+                displayName={t.displayName}
+                name={t.name}
+                title={t.title}
+                onChange={onThemeChange}
+              />
+            </li>
+          ))}
+        </ul>
+      </fieldset>
     </div>
   );
 }
@@ -42,12 +54,16 @@ type ApperanceItemProps = {
   checked: boolean;
   name: string;
   displayName: string;
+  title?: string | undefined;
 };
 
-export function ApperanceItem({ onChange, checked, name, displayName }: ApperanceItemProps) {
+export function ApperanceItem({ onChange, checked, name, displayName, title }: ApperanceItemProps) {
   return (
-    <label className="flex h-16 w-24 min-w-10 items-center justify-center rounded-sm border border-primary bg-primary text-primary">
-      <input checked={checked} id={name} name={name} type="checkbox" value={name} onChange={onChange} />
+    <label
+      className="flex h-16 w-24 min-w-10 items-center justify-center rounded-sm border border-primary bg-primary text-primary"
+      title={title}
+    >
+      <input checked={checked} id={name} name="theme" type="radio" value={name} onChange={onChange} />
       <span className="ml-1">{displayName}</span>
     </label>
   );

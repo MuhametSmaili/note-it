@@ -6,7 +6,7 @@ import TabContent from "./components/tab-content";
 
 import { Settings } from "@screens/settings/settings";
 import NoteEditor from "@screens/editor/note-editor";
-import { useStorage } from "@hooks/use-storage.hook";
+import { useTheme } from "@hooks/use-theme.hook";
 import { platform } from "@platform/extension";
 import { useTab } from "./providers/active-tab.provider";
 const Collections = React.lazy(() => import("@screens/collections/collections"));
@@ -19,11 +19,11 @@ export const App: React.FC = () => {
     state: { activeTab },
   } = useTab();
 
-  const [settings] = useStorage("settings", { theme: "light" });
+  const theme = useTheme();
 
   React.useLayoutEffect(() => {
-    document.documentElement.dataset.theme = settings.theme;
-  }, [settings.theme]);
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
 
   return (
     <div className={clsx("flex flex-row bg-primary", inPopup ? "h-[600px] w-[800px]" : "h-screen w-full")}>

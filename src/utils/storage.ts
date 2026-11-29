@@ -1,7 +1,13 @@
 import type { Screenshot } from "./types/screenshot";
 import { platform } from "@platform/extension";
 
-export type Theme = "dark" | "dim" | "light";
+export const themes = ["white", "sepia", "dusk", "midnight", "black", "system"] as const;
+
+export type Theme = (typeof themes)[number];
+
+export function isTheme(value: unknown): value is Theme {
+  return themes.some((theme) => theme === value);
+}
 
 export type LocalSettings = {
   theme: Theme;
@@ -14,7 +20,7 @@ export interface LocalStorage {
   activeWindow?: Array<{ windowId: number }>;
 }
 
-export const defaultSettings: LocalSettings = { theme: "light", windowType: "popup" };
+export const defaultSettings: LocalSettings = { theme: "system", windowType: "popup" };
 
 export class Storage<T extends object> {
   constructor(

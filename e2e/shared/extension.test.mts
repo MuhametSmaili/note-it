@@ -149,7 +149,7 @@ describe.each([
       `
       await extension.storage.local.clear();
       await noteItTestStorage.reset();
-      await extension.storage.local.set({ settings: { theme: 'light', windowType: 'window' } });
+      await extension.storage.local.set({ settings: { theme: 'white', windowType: 'window' } });
     `,
     );
   });

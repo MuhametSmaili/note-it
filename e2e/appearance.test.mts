@@ -2,31 +2,49 @@ import { expect, seedStorage, test } from "./fixtures/extension.mts";
 
 const themes = [
   {
-    name: "Light",
-    id: "light",
+    name: "White",
+    id: "white",
     background: "rgb(246, 248, 249)",
     sidebar: "rgb(3, 60, 89)",
     text: "rgb(3, 60, 89)",
-    body: "rgb(1, 24, 35)",
+    body: "rgb(1, 17, 24)",
     border: "rgb(206, 217, 222)",
   },
   {
-    name: "Dim",
-    id: "dim",
-    background: "rgb(2, 44, 64)",
+    name: "Sepia",
+    id: "sepia",
+    background: "rgb(249, 239, 222)",
+    sidebar: "rgb(3, 60, 89)",
+    text: "rgb(3, 60, 89)",
+    body: "rgb(41, 26, 15)",
+    border: "rgb(196, 177, 156)",
+  },
+  {
+    name: "Dusk",
+    id: "dusk",
+    background: "rgb(1, 40, 60)",
     sidebar: "rgb(3, 60, 89)",
     text: "rgb(142, 202, 230)",
     body: "rgb(255, 255, 255)",
-    border: "rgb(46, 86, 107)",
+    border: "rgb(60, 84, 95)",
   },
   {
-    name: "Dark",
-    id: "dark",
-    background: "rgb(1, 17, 24)",
+    name: "Midnight",
+    id: "midnight",
+    background: "rgb(1, 13, 22)",
     sidebar: "rgb(0, 34, 51)",
     text: "rgb(142, 202, 230)",
     body: "rgb(255, 255, 255)",
-    border: "rgb(34, 63, 78)",
+    border: "rgb(47, 64, 72)",
+  },
+  {
+    name: "Black",
+    id: "black",
+    background: "rgb(0, 0, 0)",
+    sidebar: "rgb(3, 17, 25)",
+    text: "rgb(142, 202, 230)",
+    body: "rgb(255, 255, 255)",
+    border: "rgb(30, 46, 54)",
   },
 ];
 
@@ -86,19 +104,25 @@ test("keeps the toolbar popup at a fixed size", async ({ page, serviceWorker, ex
     .toEqual([800, 600]);
 });
 
-test("renders all theme swatches", async ({ page, extensionUrl }) => {
-  await page.goto(`${extensionUrl}/popup.html`);
+for (const pageTheme of ["white", "midnight"]) {
+  test(`renders all theme swatches on a ${pageTheme} page`, async ({ page, serviceWorker, extensionUrl }) => {
+    await serviceWorker.evaluate(
+      (theme) => chrome.storage.local.set({ settings: { theme, windowType: "window" } }),
+      pageTheme,
+    );
+    await page.goto(`${extensionUrl}/popup.html`);
 
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
 
-  for (const theme of themes) {
-    const label = page.locator(`[data-theme="${theme.id}"] > label`);
-    await expect(label).toHaveCSS("background-color", theme.background);
-    await expect(label).toHaveCSS("color", theme.text);
-    await expect(label).toHaveCSS("border-color", theme.border);
-    await expect(label).toHaveCSS("border-radius", "5px");
-  }
-});
+    for (const theme of themes) {
+      const label = page.locator(`[data-theme="${theme.id}"] > label`).filter({ hasText: theme.name });
+      await expect(label).toHaveCSS("background-color", theme.background);
+      await expect(label).toHaveCSS("color", theme.text);
+      await expect(label).toHaveCSS("border-color", theme.border);
+      await expect(label).toHaveCSS("border-radius", "5px");
+    }
+  });
+}
 
 for (const theme of themes) {
   test(`applies the ${theme.name} theme`, async ({ page, serviceWorker, extensionUrl }) => {
@@ -107,13 +131,13 @@ for (const theme of themes) {
         chrome.storage.local.set({
           settings: { theme: initialTheme, windowType: "window" },
         }),
-      theme.id === "light" ? "dark" : "light",
+      theme.id === "white" ? "midnight" : "white",
     );
     await page.goto(`${extensionUrl}/popup.html`);
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     const editor = page.locator('[contenteditable="true"]');
 
-    await page.getByRole("checkbox", { name: theme.name, exact: true }).check();
+    await page.getByRole("radio", { name: theme.name, exact: true }).check();
     await page.getByRole("button", { name: "Write", exact: true }).click();
 
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme.id);
@@ -128,3 +152,30 @@ for (const theme of themes) {
     await expect(page.getByRole("button", { name: "Bold", exact: true })).toHaveCSS("color", theme.text);
   });
 }
+
+test("follows the system theme", async ({ page, serviceWorker, extensionUrl }) => {
+  await serviceWorker.evaluate(() => chrome.storage.local.set({ settings: { theme: "white", windowType: "window" } }));
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto(`${extensionUrl}/popup.html`);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+
+  await page.getByRole("radio", { name: "System", exact: true }).check();
+
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "midnight");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "white");
+  await page.reload();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "System", exact: true })).toBeChecked();
+});
+
+test("falls back to the system theme for an old theme name", async ({ page, serviceWorker, extensionUrl }) => {
+  await serviceWorker.evaluate(() => chrome.storage.local.set({ settings: { theme: "dim", windowType: "window" } }));
+  await page.emulateMedia({ colorScheme: "dark" });
+
+  await page.goto(`${extensionUrl}/popup.html`);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "midnight");
+  await expect(page.getByRole("radio", { name: "System", exact: true })).toBeChecked();
+});

@@ -5,7 +5,7 @@ const screens = [
   { tab: "Write", control: { role: "button", name: "Save note" } },
   { tab: "Collections", control: { role: "button", name: "New note" } },
   { tab: "OCR", control: { role: "button", name: "Convert" } },
-  { tab: "Settings", control: { role: "checkbox", name: "Dark" } },
+  { tab: "Settings", control: { role: "radio", name: "Midnight" } },
 ] as const;
 
 const focusedLabel = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
@@ -37,7 +37,7 @@ test("opens each screen from the keyboard and marks it as the current page", asy
   await expect(page.getByRole("button", { name: "New note" })).toBeVisible();
   await navigation.getByRole("button", { name: "Settings" }).press("Space");
 
-  await expect(page.getByRole("checkbox", { name: "Dark" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Midnight" })).toBeVisible();
   await expect(navigation.getByRole("button", { name: "Settings" })).toHaveAttribute("aria-current", "page");
   await expect(navigation.locator("[aria-current]")).toHaveCount(1);
   await expect(navigation.getByRole("button", { name: "Settings" })).toBeFocused();
