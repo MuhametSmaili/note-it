@@ -38,6 +38,18 @@ it("packages browser-specific backgrounds with the same shared assets", async ()
   const files = (await readdir(new URL("chrome/", root), { recursive: true, withFileTypes: true }))
     .filter((entry) => entry.isFile() && entry.name !== "manifest.json")
     .map((entry) => path.relative(new URL("chrome/", root).pathname, path.join(entry.parentPath, entry.name)));
+  const icons = {
+    "16": "icon/16x16.png",
+    "32": "icon/32x32.png",
+    "48": "icon/48x48.png",
+    "128": "icon/128x128.png",
+  };
+  const resources = ["libraries/worker.min.js", "frame-content.html"];
+  expect(chrome).toMatchObject({
+    icons,
+    web_accessible_resources: [{ resources, matches: ["<all_urls>"] }],
+  });
+  expect(files).toEqual(expect.arrayContaining([...Object.values(icons), ...resources]));
   for (const file of files) {
     expect(await readFile(new URL(`firefox/${file}`, root))).toEqual(await readFile(new URL(`chrome/${file}`, root)));
   }
