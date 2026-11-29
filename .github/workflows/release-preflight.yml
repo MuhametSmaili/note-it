@@ -1,5 +1,7 @@
-name: Release preflight
+name: Release preflight rehearsal
 on:
+  push:
+    branches: [test/release-preflight]
   workflow_dispatch:
     inputs:
       tag:
@@ -19,11 +21,11 @@ defaults:
     shell: bash
 
 env:
-  EXTENSION_RELEASE_TAG: ${{ inputs.tag }}
+  EXTENSION_RELEASE_TAG: ${{ inputs.tag || 'v1.4.0' }}
 
 jobs:
   verify-store:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/test/release-preflight'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -45,10 +47,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Require the main branch
+      - name: Require the rehearsal branch
         run: |
-          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
-            echo "Select main when running the release preflight."
+          if [ "$GITHUB_REF" != "refs/heads/test/release-preflight" ]; then
+            echo "Use the rehearsal branch for this test."
             exit 1
           fi
       - uses: actions/checkout@v7
@@ -88,7 +90,7 @@ jobs:
           if-no-files-found: error
 
   rehearse-github-release:
-    if: inputs.rehearse_github_release
+    if: github.event_name == 'push' || inputs.rehearse_github_release
     needs: verify-package
     runs-on: ubuntu-latest
     timeout-minutes: 5
