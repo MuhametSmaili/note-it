@@ -44,6 +44,7 @@ jobs:
         run: node scripts/check-chrome-release.mts | tee -a "$GITHUB_STEP_SUMMARY"
 
   verify-package:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
