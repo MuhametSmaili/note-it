@@ -8,6 +8,7 @@ const publishScope = "https://www.googleapis.com/auth/chromewebstore";
 function requiredEnv(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`Set ${name} before checking the Chrome Web Store.`);
+  if (/[\s"]/.test(value)) throw new Error(`${name} contains whitespace or quotes. Paste only the value.`);
   return value;
 }
 
