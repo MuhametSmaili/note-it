@@ -6,6 +6,7 @@ import type { Editor, JSONContent } from "@tiptap/react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useRef, useState } from "react";
 import { useTab } from "@app/providers/active-tab.provider";
+import { useEditorStyle } from "@hooks/use-editor-appearance.hook";
 import { MenuBar } from "./components/menu-bar/menu-bar";
 import { paste } from "./utils/paste-handler";
 
@@ -17,6 +18,7 @@ function DraftEditor({ draft }: { readonly draft: Draft }) {
   const latestOperation = useRef(0);
   const [feedback, setFeedback] = useState<{ kind: "error" | "success"; message: string } | null>(null);
   const { dispatch } = useTab();
+  const editorStyle = useEditorStyle();
 
   const observe = (
     operation: Promise<unknown>,
@@ -83,7 +85,7 @@ function DraftEditor({ draft }: { readonly draft: Draft }) {
         </div>
       ) : null}
       {feedback?.kind === "success" ? <output>{feedback.message}</output> : null}
-      <EditorContent editor={editor} className="text-body" />
+      <EditorContent editor={editor} className="note-editor text-body" style={editorStyle} />
     </>
   );
 }

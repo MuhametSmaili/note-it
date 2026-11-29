@@ -85,21 +85,50 @@ it("keeps a newer local change when the initial read resolves late", async () =>
   expect(result.current[0]).toEqual(settings);
 });
 
-it("publishes writes to all subscribers only after storage succeeds", async () => {
+it("shows a write to all subscribers before storage finishes", async () => {
   const pending = Promise.withResolvers<void>();
   set.mockReturnValue(pending.promise);
   const { result } = renderHook(() => [useStorage("settings"), useStorage("settings")] as const);
-  const original = result.current[0][0];
 
-  const writing = result.current[0][1](settings);
-  expect(result.current[0][0]).toBe(original);
+  let writing = Promise.resolve();
+  act(() => {
+    writing = result.current[0][1](settings);
+  });
+  expect(result.current[0][0]).toEqual(settings);
+  expect(result.current[1][0]).toEqual(settings);
+
   await act(async () => {
     pending.resolve();
     await writing;
   });
-
   expect(result.current[0][0]).toEqual(settings);
-  expect(result.current[1][0]).toEqual(settings);
+});
+
+it("keeps both changes when the second starts before the first write finishes", async () => {
+  get.mockResolvedValue({ settings });
+  const first = Promise.withResolvers<void>();
+  set.mockReturnValueOnce(first.promise);
+  const { result } = renderHook(() => useStorage("settings"));
+  await waitFor(() => expect(result.current[0]).toEqual(settings));
+
+  let writes: Promise<void>[] = [];
+  act(() => {
+    writes = [
+      result.current[1]((current) => ({ ...current, editorFontSize: 17 })),
+      result.current[1]((current) => ({ ...current, editorFont: "serif" })),
+    ];
+  });
+  expect(result.current[0]).toEqual({ ...settings, editorFontSize: 17, editorFont: "serif" });
+  await act(async () => {});
+  expect(set).toHaveBeenCalledTimes(1);
+
+  await act(async () => {
+    first.resolve();
+    await Promise.all(writes);
+  });
+
+  expect(set).toHaveBeenLastCalledWith({ settings: { ...settings, editorFontSize: 17, editorFont: "serif" } });
+  expect(result.current[0]).toEqual({ ...settings, editorFontSize: 17, editorFont: "serif" });
 });
 
 it("propagates write failures and preserves the stored snapshot", async () => {

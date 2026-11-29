@@ -3,9 +3,12 @@ import { defaultSettings, localStorage } from "@utils/storage";
 import { useCallback, useSyncExternalStore } from "react";
 import { platform } from "@platform/extension";
 
+type StorageChange<T> = T | ((current: T) => T);
+
 const cache: LocalStorage = { settings: defaultSettings };
 const listeners = new Map<keyof LocalStorage, Set<() => void>>();
 const revisions = new Map<keyof LocalStorage, number>();
+const writes = new Map<keyof LocalStorage, Promise<void>>();
 
 const publish = <K extends keyof LocalStorage>(key: K, value: LocalStorage[K]) => {
   revisions.set(key, (revisions.get(key) ?? 0) + 1);
@@ -16,7 +19,17 @@ const publish = <K extends keyof LocalStorage>(key: K, value: LocalStorage[K]) =
 const refresh = async (key: keyof LocalStorage, isActive: () => boolean) => {
   const revision = revisions.get(key);
   const value = await localStorage.get(key);
-  if (isActive() && revisions.get(key) === revision) publish(key, value);
+  if (isActive() && revisions.get(key) === revision && !writes.has(key)) publish(key, value);
+};
+
+const write = <K extends keyof LocalStorage>(key: K, value: LocalStorage[K]) => {
+  const writing = (writes.get(key) ?? Promise.resolve())
+    .catch(() => undefined)
+    .then(() => localStorage.set(key, value));
+  writes.set(key, writing);
+  return writing.finally(() => {
+    if (writes.get(key) === writing) writes.delete(key);
+  });
 };
 
 const subscribeToStorage = (key: keyof LocalStorage, callback: () => void) => {
@@ -45,14 +58,21 @@ const subscribeToStorage = (key: keyof LocalStorage, callback: () => void) => {
 export function useStorage<K extends keyof LocalStorage>(
   key: K,
   defaultValue?: LocalStorage[K],
-): [LocalStorage[K], (value: LocalStorage[K]) => Promise<void>] {
+): [LocalStorage[K], (change: StorageChange<LocalStorage[K]>) => Promise<void>] {
   const subscribe = useCallback((callback: () => void) => subscribeToStorage(key, callback), [key]);
   const getSnapshot = useCallback(() => cache[key] ?? defaultValue ?? cache[key], [key, defaultValue]);
   const value = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   const setValue = useCallback(
-    async (newValue: LocalStorage[K]) => {
-      await localStorage.set(key, newValue);
-      publish(key, newValue);
+    async (change: StorageChange<LocalStorage[K]>) => {
+      const previous = cache[key];
+      const next = typeof change === "function" ? change(previous) : change;
+      publish(key, next);
+      try {
+        await write(key, next);
+      } catch (error) {
+        if (cache[key] === next) publish(key, previous);
+        throw error;
+      }
     },
     [key],
   );

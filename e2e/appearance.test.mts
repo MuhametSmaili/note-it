@@ -65,9 +65,11 @@ test("renders custom editor typography and spacing", async ({ page, extensionUrl
 
   await page.goto(`${extensionUrl}/popup.html`);
 
-  await expect(editor.locator("h1")).toHaveCSS("font-size", "20px");
-  await expect(editor.locator("h2")).toHaveCSS("font-size", "14px");
-  await expect(editor.locator("h3")).toHaveCSS("font-size", "10px");
+  await expect(editor).toHaveCSS("font-size", "16px");
+  await expect(editor).toHaveCSS("line-height", "24px");
+  await expect(editor.locator("h1")).toHaveCSS("font-size", "27.648px");
+  await expect(editor.locator("h2")).toHaveCSS("font-size", "23.04px");
+  await expect(editor.locator("h3")).toHaveCSS("font-size", "19.2px");
   await expect(editor.locator("ul")).toHaveCSS("list-style-type", "disc");
   await expect(editor.locator("ul")).toHaveCSS("padding-left", "28px");
   await expect(editor.locator("blockquote")).toHaveCSS("border-left-width", "2px");

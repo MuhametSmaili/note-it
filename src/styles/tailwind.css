@@ -1,8 +1,13 @@
-@import url("https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,300;0,400;0,700;1,300;1,400;1,700&display=swap");
 @import "tailwindcss" source(none);
 @import "./editor.css";
 
 @source '../**/*.{js,jsx,ts,tsx,svg}';
+
+@theme {
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Newsreader Variable", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
 
 @theme inline {
   --color-*: initial;
@@ -37,6 +42,8 @@
   --text-color-sidebar-icon: hsl(var(--color-sidebar-icon));
   --text-color-sidebar-accent: hsl(var(--color-sidebar-accent));
   --text-color-brand: hsl(var(--color-text-brand));
+
+  --accent-color-brand: hsl(var(--color-text-brand));
 
   --fill-primary: hsl(var(--color-text-primary));
   --fill-secondary: hsl(var(--color-text-secondary));
