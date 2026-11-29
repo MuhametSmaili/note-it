@@ -1,5 +1,7 @@
-name: Release preflight
+name: Chrome Store service account rehearsal
 on:
+  push:
+    branches: [test/release-preflight-wif]
   workflow_dispatch:
     inputs:
       tag:
@@ -19,11 +21,11 @@ defaults:
     shell: bash
 
 env:
-  EXTENSION_RELEASE_TAG: ${{ inputs.tag }}
+  EXTENSION_RELEASE_TAG: ${{ inputs.tag || 'v1.4.0' }}
 
 jobs:
   verify-store:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/test/release-preflight-wif'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -54,6 +56,7 @@ jobs:
         run: node scripts/check-chrome-release.mts | tee -a "$GITHUB_STEP_SUMMARY"
 
   verify-package:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
