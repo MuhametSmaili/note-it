@@ -74,13 +74,12 @@ export const CropArea: React.FC = () => {
         loading="lazy"
       />
       <div
-        className="fixed z-[999999] box-border cursor-custom border border-dotted border-primary bg-transparent"
+        className="fixed z-[999999] box-border cursor-custom border border-dotted border-primary bg-transparent crop-area-shadow"
         style={{
           width: cropArea?.width + "px",
           height: cropArea?.height + "px",
           left: cropArea?.x + "px",
           top: cropArea?.y + "px",
-          boxShadow: "0 0 0 50000px rgba(0,0,0,0.5)",
         }}
       />
     </div>

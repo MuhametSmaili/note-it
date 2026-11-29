@@ -27,6 +27,8 @@ Use the theme in `src/styles/tailwind.css`, including semantic utilities such as
 
 Write complete class names. Use `clsx(active ? "bg-highlight" : "bg-light")` rather than constructing utility names from fragments.
 
+Define raw colors in the `--palette-*` declarations in `src/styles/tailwind.css`. Use color tokens in styles and Tailwind classes. Static SVG artwork keeps its own colors.
+
 Oxfmt sorts classes in JSX attributes and `clsx` calls, and removes duplicates. Oxlint rejects unknown, conflicting, and concatenated utilities in supported class locations, including values in `*Classes` maps. Keep mutually exclusive utilities in conditional branches.
 
 ## Ownership
@@ -43,5 +45,7 @@ Add allowed and rejected fixtures when changing an architectural boundary. Tests
 Functions have limits of 3 parameters, 4 nested blocks, and cyclomatic complexity 20. Test files are exempt from the parameter limit so parameterized callbacks can receive fixture fields. Prefer early returns over unnecessary `else` branches.
 
 Keep names meaningful and responsibilities cohesive. These require review in addition to automated checks.
+
+Keep prose comments outside functions. Document public APIs at their declarations. Keep required tooling directives where they apply. Use Simplified Technical English for prose comments.
 
 The enforcement sources are `.oxlintrc.json`, `.oxfmtrc.json`, `scripts/architecture-plugin.mts`, and `scripts/conventions-plugin.mts`. `npm run test:lint` exercises the real lint configuration with valid and invalid fixtures.

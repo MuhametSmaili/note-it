@@ -155,11 +155,8 @@ export function createNotes(adapter: NotesAdapter, editSession?: NotesModule["ed
     });
 
   return {
-    /** Read validated notes. The first read migrates legacy data and keeps its original storage keys. */
     read,
-    /** Return the last acknowledged snapshot. Subscribe before relying on the initial value. */
     getSnapshot: () => snapshot,
-    /** Observe changes across extension contexts. Read errors appear in the snapshot. */
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       if (!unsubscribe) {
@@ -174,13 +171,11 @@ export function createNotes(adapter: NotesAdapter, editSession?: NotesModule["ed
         }
       };
     },
-    /** Start a new shared draft if the caller still sees the current draft revision. */
     startDraft: (expected: Pick<Draft, "id" | "revision">) =>
       mutate((state) => {
         assertDraft(state, expected);
         return { ...state, draft: emptyDraft(adapter.createId) };
       }),
-    /** Open a saved note using its latest content. A stale draft selection cannot discard newer edits. */
     openNote: (noteId: string, expected: Pick<Draft, "id" | "revision">) =>
       mutate((state) => {
         assertDraft(state, expected);
@@ -197,7 +192,6 @@ export function createNotes(adapter: NotesAdapter, editSession?: NotesModule["ed
           },
         };
       }),
-    /** Change only favorite metadata. Concurrent content edits remain intact. */
     setFavorite: (noteId: string, value: boolean) =>
       mutate((state) => {
         if (typeof value !== "boolean") throw new Error("Invalid favorite value.");
@@ -207,7 +201,6 @@ export function createNotes(adapter: NotesAdapter, editSession?: NotesModule["ed
           notes: state.notes.map((note) => (note.id === noteId ? { ...note, isFavorite: value } : note)),
         };
       }),
-    /** Delete the expected content revision. An open draft is retained as an independent draft. */
     deleteNote: (noteId: string, expectedRevision: number) =>
       mutate((state) => {
         const note = state.notes.find((item) => item.id === noteId);
@@ -221,7 +214,6 @@ export function createNotes(adapter: NotesAdapter, editSession?: NotesModule["ed
               : state.draft,
         };
       }),
-    /** Save independent content, including a recovery copy, without changing the shared draft. */
     createNote: async (content: unknown, title: string) => {
       const note = makeNote(savedContent(content, title));
       return mutate((state) => {
@@ -229,7 +221,6 @@ export function createNotes(adapter: NotesAdapter, editSession?: NotesModule["ed
         return { ...state, notes: [...state.notes, note] };
       });
     },
-    /** Edit a captured draft. Operations are ordered; revisions advance only after successful persistence. */
     edit: (initial) => {
       if (editSession) {
         const session = editSession(initial);

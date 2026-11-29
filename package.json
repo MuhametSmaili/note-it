@@ -21,8 +21,8 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "prepare": "husky",
-    "lint": "oxlint --deny-warnings --report-unused-disable-directives",
-    "lint:fix": "npm run lint -- --fix",
+    "lint": "oxlint --deny-warnings --report-unused-disable-directives && node scripts/lint-colors.mts",
+    "lint:fix": "oxlint --deny-warnings --report-unused-disable-directives --fix && node scripts/lint-colors.mts",
     "check": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run test:lint",
     "typecheck": "tsc --noEmit"
   },
@@ -31,7 +31,11 @@
       "oxlint --deny-warnings --report-unused-disable-directives --no-error-on-unmatched-pattern",
       "oxfmt --no-error-on-unmatched-pattern"
     ],
-    "*.{json,md,yml,yaml,css,svg}": "oxfmt --no-error-on-unmatched-pattern"
+    "*.css": [
+      "node scripts/lint-colors.mts",
+      "oxfmt --no-error-on-unmatched-pattern"
+    ],
+    "*.{json,md,yml,yaml,svg}": "oxfmt --no-error-on-unmatched-pattern"
   },
   "overrides": {
     "@rolldown/plugin-babel": {
@@ -58,6 +62,7 @@
   "devDependencies": {
     "@commitlint/cli": "21.2.4",
     "@commitlint/config-conventional": "21.2.4",
+    "@eslint/css-tree": "4.1.2",
     "@oxlint/plugins": "1.95.0",
     "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.5",

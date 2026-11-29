@@ -72,7 +72,6 @@ export function createExtensionPlatform(api: () => typeof chrome = () => chrome)
       onFocusChanged: (listener: (id: number) => void) => subscribe(api().windows.onFocusChanged, listener),
     },
     views: {
-      /** Whether `view` is the toolbar popup, as opposed to a window or tab. */
       isPopup: (view: Window) => api().extension.getViews({ type: "popup" }).includes(view),
     },
     action: {
