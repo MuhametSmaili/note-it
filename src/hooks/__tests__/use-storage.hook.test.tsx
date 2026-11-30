@@ -138,9 +138,9 @@ it("propagates write failures and preserves the stored snapshot", async () => {
   const { result } = renderHook(() => useStorage("settings"));
   await waitFor(() => expect(result.current[0]).toEqual(settings));
 
-  const writing = result.current[1]({ theme: "dusk" });
-
-  await expect(writing).rejects.toThrow(failure);
+  await act(async () => {
+    await expect(result.current[1]({ theme: "dusk" })).rejects.toThrow(failure);
+  });
   expect(result.current[0]).toEqual(settings);
 });
 

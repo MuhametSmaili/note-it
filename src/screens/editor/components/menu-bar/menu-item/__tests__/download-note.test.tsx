@@ -33,6 +33,7 @@ it("exports rich text, fonts, links, and metadata to PDF", async () => {
     fireEvent.click(button);
     const wasDisabled = button.disabled;
     editor.commands.setContent("<p>Changed after the export click</p>");
+    await waitFor(() => expect(button).toBeEnabled());
     const loading = getDocument({ data: new Uint8Array(await generated.promise) });
     try {
       const pdf = await loading.promise;
@@ -45,7 +46,6 @@ it("exports rich text, fonts, links, and metadata to PDF", async () => {
 
       expect(wasDisabled).toBe(true);
       expect(download).toHaveBeenCalledExactlyOnceWith("note-it.pdf");
-      await waitFor(() => expect(button).toBeEnabled());
       expect(pdf.numPages).toBe(1);
       expect(metadata.info).toMatchObject({ Author: "NoteIt", Title: "note" });
       for (const expected of [

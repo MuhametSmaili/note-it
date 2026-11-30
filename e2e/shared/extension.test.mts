@@ -38,14 +38,18 @@ describe.each([
     browser.evaluate(context, `document.querySelector(${JSON.stringify(selector)}).click();`);
   const enterText = async (context: string, text: string) => {
     await browser.activate(context);
+    await browser.evaluate(context, `document.querySelector('[contenteditable="true"]').focus();`);
+    await waitFor(context, "document.activeElement === document.querySelector('[contenteditable=\"true\"]')");
     await browser.evaluate(
       context,
       `
-      const editor = document.querySelector('[contenteditable="true"]');
-      editor.focus();
       document.execCommand('selectAll');
       document.execCommand('insertText', false, ${JSON.stringify(text)});
     `,
+    );
+    await waitFor(
+      context,
+      `document.querySelector('[contenteditable="true"]').textContent === ${JSON.stringify(text)}`,
     );
   };
   const openEditor = async (values: object = {}) => {
@@ -58,6 +62,22 @@ describe.each([
     const other = await browser.page(url);
     onTestFinished(() => browser.closePage(other));
     return other;
+  };
+  const waitForDownload = async (name: string, isComplete: (contents: Buffer) => boolean) => {
+    const file = path.join(browser.downloads, name);
+    await expect
+      .poll(
+        async () => {
+          try {
+            return isComplete(await readFile(file));
+          } catch {
+            return false;
+          }
+        },
+        { timeout: 20_000 },
+      )
+      .toBe(true);
+    return readFile(file);
   };
   const openStaleEditor = async () => {
     await openEditor();
@@ -323,7 +343,7 @@ describe.each([
       `,
     );
     expect(response).toEqual({ ok: true });
-    await waitFor(site, "document.querySelector('img[alt=\"frozen screen to take screenshot\"]')");
+    await waitFor(site, "document.querySelector('img[alt=\"frozen screen to take screenshot\"]')?.naturalWidth > 0");
     for (const [type, x, y] of [
       ["mousedown", 10, 10],
       ["mousemove", 350, 150],
@@ -336,6 +356,12 @@ describe.each([
             new MouseEvent(${JSON.stringify(type)}, { bubbles:true, clientX:${x}, clientY:${y} }));
         `,
       );
+      if (type === "mousemove") {
+        await waitFor(
+          site,
+          'document.querySelector("[role=\\"presentation\\"] .crop-area-shadow")?.style.width === "340px"',
+        );
+      }
     }
     await waitFor(site, 'document.querySelector("#OCRFrame")');
     const frame = await browser.frame(site);
@@ -378,8 +404,7 @@ describe.each([
 
     await click(page, '[title="Download image"]');
 
-    await expect.poll(() => readdir(browser.downloads), { timeout: 20_000 }).toContain("cropped-image.png");
-    const png = await readFile(path.join(browser.downloads, "cropped-image.png"));
+    const png = await waitForDownload("cropped-image.png", (contents) => contents.subarray(1, 4).toString() === "PNG");
     expect(png.subarray(1, 4).toString()).toBe("PNG");
   });
 
@@ -409,8 +434,10 @@ describe.each([
 
     await click(page, '[aria-label="Download note as PDF"]');
 
-    await expect.poll(() => readdir(browser.downloads), { timeout: 20_000 }).toContain("note-it.pdf");
-    const document = await readFile(path.join(browser.downloads, "note-it.pdf"));
+    const document = await waitForDownload(
+      "note-it.pdf",
+      (contents) => contents.subarray(0, 5).toString() === "%PDF-" && contents.includes("%%EOF"),
+    );
     expect(document.subarray(0, 5).toString()).toBe("%PDF-");
   });
 
@@ -420,8 +447,10 @@ describe.each([
 
     await click(page, '[aria-label="Download note as PDF"]');
 
-    await expect.poll(() => readdir(browser.downloads), { timeout: 20_000 }).toContain("note-it.pdf");
-    const document = await readFile(path.join(browser.downloads, "note-it.pdf"));
+    const document = await waitForDownload(
+      "note-it.pdf",
+      (contents) => contents.subarray(0, 5).toString() === "%PDF-" && contents.includes("%%EOF"),
+    );
     const loading = getDocument({ data: new Uint8Array(document) });
     try {
       const pdf = await loading.promise;
