@@ -1,58 +1,46 @@
-import { useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
-import clsx from "clsx";
-import { SelectFieldSpinner } from "@components";
-import H from "@icons/h.svg";
+import CaretDown from "@icons/arrow-down.svg";
+import TextAa from "@icons/text-aa.svg";
+import { Menu } from "../menu";
 
-type Level = 1 | 2 | 3;
+type TextStyle = { label: string; level?: 1 | 2 | 3 };
+
+const text: TextStyle = { label: "Text" };
+const textStyles: TextStyle[] = [
+  text,
+  { label: "Heading 1", level: 1 },
+  { label: "Heading 2", level: 2 },
+  { label: "Heading 3", level: 3 },
+];
+
 export const Heading = ({ editor }: { editor: Editor }) => {
-  const [value, setValue] = useState<Level>(1);
-  const active = useEditorState({
+  const current = useEditorState({
     editor,
-    selector: ({ editor: current }) => current.isActive("heading", { level: value }),
+    selector: ({ editor: state }) =>
+      textStyles.find(({ level }) => level && state.isActive("heading", { level })) ?? text,
   });
+
   return (
-    <div
-      className={clsx(
-        "flex items-center rounded-sm px-1 hover:cursor-pointer hover:bg-highlight",
-        active ? "bg-highlight" : "",
-      )}
+    <Menu
+      label={`Text style: ${current.label}`}
+      title="Text style"
+      align="left"
+      className="gap-0.5 px-1.5"
+      items={textStyles.map((style) => ({
+        label: style.label,
+        className: style.level ? "font-semibold" : "",
+        separator: style.level === 1,
+        checked: style === current,
+        radio: true,
+        onSelect: () => {
+          const chain = editor.chain().focus();
+          (style.level ? chain.setHeading({ level: style.level }) : chain.setParagraph()).run();
+        },
+      }))}
     >
-      <button
-        type="button"
-        aria-label="Toggle heading"
-        aria-pressed={active}
-        onClick={() => editor.chain().focus().toggleHeading({ level: value }).run()}
-      >
-        <H />
-      </button>
-      <SelectFieldSpinner
-        active={active}
-        showIndex={true}
-        currentValue={value}
-        options={headingStyle}
-        onChange={(val) => {
-          if (val !== 1 && val !== 2 && val !== 3) return;
-          setValue(val);
-          editor.chain().focus().toggleHeading({ level: val }).run();
-        }}
-      />
-    </div>
+      <TextAa aria-hidden="true" className="size-5" />
+      <CaretDown aria-hidden="true" className="size-3" />
+    </Menu>
   );
 };
-
-const headingStyle = [
-  {
-    value: 1,
-    label: "",
-  },
-  {
-    value: 2,
-    label: "",
-  },
-  {
-    value: 3,
-    label: "",
-  },
-];

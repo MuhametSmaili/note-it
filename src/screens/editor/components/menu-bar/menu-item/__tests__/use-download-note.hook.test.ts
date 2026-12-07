@@ -1,12 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import pdfMake from "pdfmake/build/pdfmake";
 import { richNote } from "../../../../../../../test/fixtures/rich-note";
-import { DownloadNote } from "../download-note";
-
-vi.mock("@icons/download-simple.svg", () => ({ default: () => <svg aria-hidden="true" /> }));
+import { useDownloadNote } from "../use-download-note.hook";
 
 it("exports rich text, fonts, links, and metadata to PDF", async () => {
   const editor = new Editor({
@@ -27,13 +25,12 @@ it("exports rich text, fonts, links, and metadata to PDF", async () => {
   });
 
   try {
-    render(<DownloadNote editor={editor} />);
-    const button = screen.getByRole<HTMLButtonElement>("button", { name: "Download note as PDF" });
+    const { result } = renderHook(() => useDownloadNote(editor));
 
-    fireEvent.click(button);
-    const wasDisabled = button.disabled;
+    act(() => result.current.download());
+    const wasDownloading = result.current.isDownloading;
     editor.commands.setContent("<p>Changed after the export click</p>");
-    await waitFor(() => expect(button).toBeEnabled());
+    await waitFor(() => expect(result.current.isDownloading).toBe(false));
     const loading = getDocument({ data: new Uint8Array(await generated.promise) });
     try {
       const pdf = await loading.promise;
@@ -44,7 +41,7 @@ it("exports rich text, fonts, links, and metadata to PDF", async () => {
       const fonts = new Set(content.items.flatMap((item) => ("fontName" in item ? [item.fontName] : [])));
       const annotations = await firstPage.getAnnotations();
 
-      expect(wasDisabled).toBe(true);
+      expect(wasDownloading).toBe(true);
       expect(download).toHaveBeenCalledExactlyOnceWith("note-it.pdf");
       expect(pdf.numPages).toBe(1);
       expect(metadata.info).toMatchObject({ Author: "NoteIt", Title: "note" });
@@ -88,16 +85,15 @@ it("allows another export after a download fails", async () => {
   });
 
   try {
-    render(<DownloadNote editor={editor} />);
-    const button = screen.getByRole("button", { name: "Download note as PDF" });
+    const { result } = renderHook(() => useDownloadNote(editor));
 
-    fireEvent.click(button);
+    act(() => result.current.download());
     await waitFor(() => expect(report).toHaveBeenCalledWith("Cannot download PDF:", failure));
-    await waitFor(() => expect(button).toBeEnabled());
-    fireEvent.click(button);
+    await waitFor(() => expect(result.current.isDownloading).toBe(false));
+    act(() => result.current.download());
 
     await waitFor(() => expect(download).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(button).toBeEnabled());
+    await waitFor(() => expect(result.current.isDownloading).toBe(false));
     expect(report).toHaveBeenCalledOnce();
   } finally {
     vi.restoreAllMocks();

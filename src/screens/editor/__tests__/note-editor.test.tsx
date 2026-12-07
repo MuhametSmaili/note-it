@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
-import type { NoteEditorSession, NotesSnapshot } from "@modules/notes";
+import type { NoteEditorSession, NotesSnapshot, NotesState } from "@modules/notes";
 import type { notes } from "@app/notes";
 import { StrictMode } from "react";
 import { richNote } from "../../../../test/fixtures/rich-note";
@@ -18,6 +18,8 @@ const storage = vi.hoisted(() => ({
   update: vi.fn<NoteEditorSession["update"]>(),
   save: vi.fn<NoteEditorSession["save"]>(),
   createNote: vi.fn<typeof notes.createNote>(),
+  startDraft: vi.fn<typeof notes.startDraft>(),
+  deleteNote: vi.fn<typeof notes.deleteNote>(),
   dispatch: vi.fn<(action: { type: string; payload: number }) => void>(),
 }));
 
@@ -29,18 +31,33 @@ vi.mock("@app/notes", () => ({
     },
     edit: () => ({ update: storage.update, save: storage.save }),
     createNote: storage.createNote,
+    startDraft: storage.startDraft,
+    deleteNote: storage.deleteNote,
   },
 }));
 vi.mock("@app/providers/active-tab.provider", () => ({ useTab: () => ({ dispatch: storage.dispatch }) }));
 vi.mock("@hooks/use-editor-appearance.hook", () => ({ useEditorStyle: () => ({}) }));
 vi.mock("../components/menu-bar/menu-bar", () => ({
-  MenuBar: ({ editor, onSave }: { editor: Editor; onSave: () => void }) => (
+  MenuBar: ({
+    editor,
+    onSave,
+    onDelete,
+    canDelete,
+  }: {
+    editor: Editor;
+    onSave: () => void;
+    onDelete: () => void;
+    canDelete: boolean;
+  }) => (
     <>
       <button type="button" onClick={() => editor.commands.insertContent("<p>Added content</p>")}>
         Insert content
       </button>
       <button type="button" onClick={onSave}>
         Save note
+      </button>
+      <button type="button" onClick={onDelete} disabled={!canDelete}>
+        Delete note
       </button>
     </>
   ),
@@ -242,4 +259,114 @@ it("keeps legacy HTML formatting, links, and embedded images when saving through
   expect(saved).toContain("https://example.com/");
   expect(saved).toContain("data:image/png;base64,AA==");
   expect(storage.snapshot.state?.draft.noteContent).toBe(html);
+});
+
+const emptyDraft = {
+  id: "draft-2",
+  revision: 0,
+  noteId: null,
+  baseRevision: null,
+  noteContent: { type: "doc", content: [{ type: "paragraph" }] },
+};
+
+const withDraft = (draft: Partial<NotesState["draft"]>) => {
+  const state = storage.snapshot.state;
+  if (!state) throw new Error("Missing test state.");
+  storage.snapshot = { state: { ...state, draft: { ...state.draft, ...draft } }, error: null };
+  return { ...state, draft: { ...state.draft, ...draft } };
+};
+
+const confirmDelete = async () => {
+  fireEvent.click(await screen.findByRole("button", { name: "Delete note" }));
+  fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+};
+
+it("discards an unsaved draft and leaves an empty editor", async () => {
+  const state = withDraft({ revision: 4 });
+  storage.update.mockResolvedValue({ id: "draft-1", revision: 5 });
+  storage.startDraft.mockResolvedValue({ ...state, draft: emptyDraft });
+  render(<NoteEditor />);
+  await screen.findByText("Saved content");
+
+  await confirmDelete();
+
+  await waitFor(() => expect(screen.queryByText("Saved content")).not.toBeInTheDocument());
+  expect(storage.startDraft).toHaveBeenCalledExactlyOnceWith({ id: "draft-1", revision: 5 });
+  expect(storage.deleteNote).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Delete note" })).toBeDisabled();
+  await waitFor(() => expect(document.querySelector("[contenteditable]")).toHaveFocus());
+});
+
+it("deletes the open saved note, then starts an empty draft", async () => {
+  const state = withDraft({ noteId: "note-1", baseRevision: 3 });
+  storage.update.mockResolvedValue({ id: "draft-1", revision: 1 });
+  storage.deleteNote.mockResolvedValue({
+    ...state,
+    draft: { ...state.draft, revision: 2, noteId: null, baseRevision: null },
+  });
+  storage.startDraft.mockResolvedValue({ ...state, draft: emptyDraft });
+  render(<NoteEditor />);
+  await screen.findByText("Saved content");
+
+  await confirmDelete();
+
+  await waitFor(() => expect(screen.queryByText("Saved content")).not.toBeInTheDocument());
+  expect(storage.deleteNote).toHaveBeenCalledExactlyOnceWith("note-1", 3);
+  expect(storage.startDraft).toHaveBeenCalledExactlyOnceWith({ id: "draft-1", revision: 2 });
+  expect(storage.deleteNote.mock.invocationCallOrder[0]).toBeLessThan(
+    storage.startDraft.mock.invocationCallOrder[0] ?? 0,
+  );
+});
+
+it("keeps the note when deletion is declined", async () => {
+  render(<NoteEditor />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Delete note" }));
+  fireEvent.click(screen.getByRole("button", { name: "No" }));
+
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(screen.getByText("Saved content")).toBeVisible();
+  expect(storage.startDraft).not.toHaveBeenCalled();
+  expect(storage.deleteNote).not.toHaveBeenCalled();
+});
+
+it("keeps the content editable and shows the error when deletion fails", async () => {
+  withDraft({ noteId: "note-1", baseRevision: 3 });
+  storage.deleteNote.mockRejectedValueOnce(new Error("This draft changed in another view."));
+  render(<NoteEditor />);
+  await screen.findByText("Saved content");
+
+  await confirmDelete();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("This draft changed in another view.");
+  expect(screen.getByText("Saved content")).toBeVisible();
+  expect(storage.startDraft).not.toHaveBeenCalled();
+  expect(document.querySelector("[contenteditable]")).toHaveAttribute("contenteditable", "true");
+});
+
+it("does not delete while a save is in progress", async () => {
+  withDraft({ noteId: "note-1", baseRevision: 3 });
+  storage.save.mockReturnValue(new Promise(() => undefined));
+  render(<NoteEditor />);
+  fireEvent.click(await screen.findByRole("button", { name: "Save note" }));
+
+  await confirmDelete();
+
+  expect(storage.update).not.toHaveBeenCalled();
+  expect(storage.deleteNote).not.toHaveBeenCalled();
+  expect(storage.startDraft).not.toHaveBeenCalled();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it.each([
+  { draft: { noteContent: "" }, enabled: false },
+  { draft: { noteContent: "", noteId: "note-1", baseRevision: 0 }, enabled: true },
+  { draft: {}, enabled: true },
+])("enables Delete note only when there is something to delete: $draft", async ({ draft, enabled }) => {
+  withDraft(draft);
+
+  render(<NoteEditor />);
+
+  const button = await screen.findByRole("button", { name: "Delete note" });
+  expect(button.hasAttribute("disabled")).toBe(!enabled);
 });

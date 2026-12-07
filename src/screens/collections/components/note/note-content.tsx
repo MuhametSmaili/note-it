@@ -2,7 +2,7 @@ import { useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import type { Note } from "@modules/notes";
 import { createEditorExtensions } from "@modules/rich-text";
-import { ConfirmNoteDeletion } from "./confirm-note-deletion";
+import { ConfirmNoteDeletion } from "@components";
 import NoteHeader, { SingleNoteFooter } from "./note-header";
 
 type NoteContentProps = {

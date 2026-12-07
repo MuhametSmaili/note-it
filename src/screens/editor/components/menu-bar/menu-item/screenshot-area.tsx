@@ -21,17 +21,12 @@ const screenshotHandler = async () => {
   });
 };
 
-export const ScreenshotArea = () => {
-  return (
-    <Button
-      variant="inverse"
-      size="sm"
-      aria-label="Take screenshot"
-      onClick={() => {
-        screenshotHandler().catch((error: unknown) => console.error("Cannot take screenshot:", error));
-      }}
-    >
-      <Camera />
-    </Button>
-  );
+export const takeScreenshot = () => {
+  screenshotHandler().catch((error: unknown) => console.error("Cannot take screenshot:", error));
 };
+
+export const ScreenshotArea = () => (
+  <Button variant="inverse" size="sm" aria-label="Take screenshot" title="Take screenshot" onClick={takeScreenshot}>
+    <Camera />
+  </Button>
+);
