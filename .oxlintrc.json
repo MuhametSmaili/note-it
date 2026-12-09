@@ -195,6 +195,10 @@
       }
     },
     {
+      "files": ["src/screens/editor/components/menu-bar/menu.tsx"],
+      "rules": { "jsx-a11y/no-autofocus": "off" }
+    },
+    {
       "files": ["*.config.{js,ts,mts}", "scripts/**/*.mts"],
       "env": { "node": true, "browser": false, "webextensions": false }
     }

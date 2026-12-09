@@ -1,6 +1,5 @@
 import type { FocusEvent, KeyboardEvent, ReactNode } from "react";
 import { Fragment, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import clsx from "clsx";
 import Check from "@icons/check.svg";
 
@@ -37,11 +36,6 @@ export const Menu = ({ label, title, items, align, className, children }: MenuPr
   const enabled = items.flatMap((item, index) => (item.disabled ? [] : [index]));
   const chosen = items.findIndex((item) => item.radio && item.checked);
   const start = chosen === -1 ? enabled[0] : chosen;
-
-  const openMenu = () => {
-    flushSync(() => setOpen(true));
-    if (start !== undefined) itemRefs.current[start]?.focus();
-  };
 
   const close = () => {
     setOpen(false);
@@ -86,11 +80,11 @@ export const Menu = ({ label, title, items, align, className, children }: MenuPr
         onMouseDown={(event) => {
           if (open) event.preventDefault();
         }}
-        onClick={() => (open ? close() : openMenu())}
+        onClick={() => (open ? close() : setOpen(true))}
         onKeyDown={(event) => {
           if (event.key !== "ArrowDown" || open) return;
           event.preventDefault();
-          openMenu();
+          setOpen(true);
         }}
       >
         {children}
@@ -117,6 +111,7 @@ export const Menu = ({ label, title, items, align, className, children }: MenuPr
                 role={roleOf(item)}
                 aria-checked={item.checked}
                 tabIndex={-1}
+                autoFocus={index === start}
                 disabled={item.disabled}
                 onClick={() => {
                   close();
