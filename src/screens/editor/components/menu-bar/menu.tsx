@@ -1,5 +1,6 @@
-import type { KeyboardEvent, ReactNode } from "react";
-import { Fragment, useEffect, useRef, useState } from "react";
+import type { FocusEvent, KeyboardEvent, ReactNode } from "react";
+import { Fragment, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import clsx from "clsx";
 import Check from "@icons/check.svg";
 
@@ -30,42 +31,25 @@ const roleOf = (item: MenuItem) => {
 
 export const Menu = ({ label, title, items, align, className, children }: MenuProps) => {
   const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  useEffect(() => {
-    if (!open) return undefined;
-    const list = listRef.current;
-    const start =
-      list?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]') ??
-      list?.querySelector<HTMLElement>("button:not(:disabled)");
-    start?.focus();
+  const enabled = items.flatMap((item, index) => (item.disabled ? [] : [index]));
+  const chosen = items.findIndex((item) => item.radio && item.checked);
+  const start = chosen === -1 ? enabled[0] : chosen;
 
-    const closeOnOutside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", closeOnOutside);
-    return () => document.removeEventListener("pointerdown", closeOnOutside);
-  }, [open]);
+  const openMenu = () => {
+    flushSync(() => setOpen(true));
+    if (start !== undefined) itemRefs.current[start]?.focus();
+  };
 
   const close = () => {
     setOpen(false);
     triggerRef.current?.focus();
   };
 
-  const moveFocus = (event: KeyboardEvent) => {
-    const options = [...(listRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled)") ?? [])];
-    const current = options.findIndex((option) => option === document.activeElement);
-    const next = {
-      ArrowDown: (current + 1) % options.length,
-      ArrowUp: (current - 1 + options.length) % options.length,
-      Home: 0,
-      End: options.length - 1,
-    }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    options[next]?.focus();
+  const closeWhenFocusLeaves = (event: FocusEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
   };
 
   const onListKeyDown = (event: KeyboardEvent) => {
@@ -74,11 +58,20 @@ export const Menu = ({ label, title, items, align, className, children }: MenuPr
       close();
       return;
     }
-    moveFocus(event);
+    const position = enabled.indexOf(itemRefs.current.findIndex((item) => item === event.target));
+    const next = {
+      ArrowDown: enabled[(position + 1) % enabled.length],
+      ArrowUp: enabled.at(position - 1),
+      Home: enabled[0],
+      End: enabled.at(-1),
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    itemRefs.current[next]?.focus();
   };
 
   return (
-    <div ref={rootRef} className="relative shrink-0">
+    <div className="relative shrink-0" onBlur={closeWhenFocusLeaves}>
       <button
         ref={triggerRef}
         type="button"
@@ -90,18 +83,20 @@ export const Menu = ({ label, title, items, align, className, children }: MenuPr
           "flex h-8 items-center rounded-sm text-primary outline-hidden focus-visible:ring-2 focus-visible:ring-primary active:bg-highlight",
           className,
         )}
-        onClick={() => setOpen((state) => !state)}
+        onMouseDown={(event) => {
+          if (open) event.preventDefault();
+        }}
+        onClick={() => (open ? close() : openMenu())}
         onKeyDown={(event) => {
           if (event.key !== "ArrowDown" || open) return;
           event.preventDefault();
-          setOpen(true);
+          openMenu();
         }}
       >
         {children}
       </button>
       {open ? (
         <div
-          ref={listRef}
           role="menu"
           aria-label={title}
           tabIndex={-1}
@@ -111,10 +106,13 @@ export const Menu = ({ label, title, items, align, className, children }: MenuPr
             align === "right" ? "right-0" : "left-0",
           )}
         >
-          {items.map((item) => (
+          {items.map((item, index) => (
             <Fragment key={item.label}>
               {item.separator ? <hr className="mx-2 my-1 border-primary" /> : null}
               <button
+                ref={(element) => {
+                  itemRefs.current[index] = element;
+                }}
                 type="button"
                 role={roleOf(item)}
                 aria-checked={item.checked}

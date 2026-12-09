@@ -31,6 +31,8 @@ let editor: Editor;
 const renderMenuBar = ({ onDelete = vi.fn<() => void>(), canDelete = true } = {}) =>
   render(<MenuBar editor={editor} onSave={vi.fn<() => void>()} onDelete={onDelete} canDelete={canDelete} />);
 
+const pressKey = (key: string) => fireEvent.keyDown(document.activeElement ?? document.body, { key });
+
 const openMore = () => {
   fireEvent.click(screen.getByRole("button", { name: "More" }));
   return screen.getByRole("menu", { name: "More" });
@@ -133,7 +135,7 @@ it("chooses a text style with the keyboard and returns to plain text", () => {
 
   fireEvent.keyDown(trigger, { key: "ArrowDown" });
   const chosen = document.activeElement;
-  fireEvent.keyDown(screen.getByRole("menu"), { key: "Home" });
+  pressKey("Home");
   fireEvent.click(document.activeElement ?? document.body);
 
   expect(chosen).toHaveAccessibleName("Heading 3");
@@ -220,11 +222,11 @@ it("moves through the More menu with the keyboard and closes on Escape", () => {
 
   fireEvent.click(trigger);
   const first = document.activeElement;
-  fireEvent.keyDown(screen.getByRole("menu"), { key: "ArrowDown" });
+  pressKey("ArrowDown");
   const second = document.activeElement;
-  fireEvent.keyDown(screen.getByRole("menu"), { key: "ArrowDown" });
+  pressKey("ArrowDown");
   const wrapped = document.activeElement;
-  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  pressKey("Escape");
 
   expect(first).toHaveAccessibleName("Download note as PDF");
   expect(second).toHaveAccessibleName("Delete note");
@@ -234,11 +236,11 @@ it("moves through the More menu with the keyboard and closes on Escape", () => {
   expect(trigger).toHaveAttribute("aria-expanded", "false");
 });
 
-it("closes the More menu on a click outside it", () => {
+it("closes the More menu when focus leaves it", () => {
   renderMenuBar();
   openMore();
 
-  fireEvent.pointerDown(document.body);
+  act(() => screen.getByRole("button", { name: "Bold" }).focus());
 
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 });

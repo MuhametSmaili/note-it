@@ -70,3 +70,21 @@ test("discards an unsaved draft with the keyboard", async ({ page, serviceWorker
   await page.getByRole("button", { name: "More", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "Delete note", exact: true })).toBeDisabled();
 });
+
+test("closes the More menu on a click outside it or on More again", async ({ page, serviceWorker, extensionUrl }) => {
+  await seedStorage(serviceWorker);
+  await page.goto(`${extensionUrl}/popup.html`);
+  const more = page.getByRole("button", { name: "More", exact: true });
+  const menu = page.getByRole("menu", { name: "More", exact: true });
+
+  await more.click();
+  await expect(menu).toBeVisible();
+  await page.locator('[contenteditable="true"]').click();
+  await expect(menu).toBeHidden();
+
+  await more.click();
+  await expect(menu).toBeVisible();
+  await more.click();
+  await expect(menu).toBeHidden();
+  await expect(more).toBeFocused();
+});

@@ -38,6 +38,20 @@ type Tool = {
 
 const Separator = () => <span aria-hidden="true" className="mx-1 h-5 shrink-0 border-l border-primary" />;
 
+const ToolButton = ({ tool: { label, icon: Icon, run }, pressed }: { tool: Tool; pressed: boolean | undefined }) => (
+  <Button
+    variant="inverse"
+    size="sm"
+    aria-label={label}
+    title={label}
+    aria-pressed={pressed}
+    active={pressed ?? false}
+    onClick={run}
+  >
+    <Icon />
+  </Button>
+);
+
 export const MenuBar = ({ editor, onSave, onDelete, canDelete }: MenuBarProps) => {
   const active = useEditorState({
     editor,
@@ -66,25 +80,6 @@ export const MenuBar = ({ editor, onSave, onDelete, canDelete }: MenuBarProps) =
     clear: { label: "Clear formatting", icon: ClearFormatting, run: () => chain().unsetAllMarks().run() },
   };
 
-  const toolButton = (id: ToolId) => {
-    const { label, icon: Icon, run } = tools[id];
-    const pressed = active[id];
-    return (
-      <Button
-        key={id}
-        variant="inverse"
-        size="sm"
-        aria-label={label}
-        title={label}
-        aria-pressed={pressed}
-        active={pressed ?? false}
-        onClick={run}
-      >
-        <Icon />
-      </Button>
-    );
-  };
-
   const sections = toolGroups
     .map((group) => group.filter((id) => id === "textStyle" || !layout.hidden.includes(id)))
     .filter((group) => group.length > 0);
@@ -110,7 +105,13 @@ export const MenuBar = ({ editor, onSave, onDelete, canDelete }: MenuBarProps) =
         {sections.map((group, index) => (
           <Fragment key={group[0]}>
             {index > 0 ? <Separator /> : null}
-            {group.map((id) => (id === "textStyle" ? <Heading key={id} editor={editor} /> : toolButton(id)))}
+            {group.map((id) =>
+              id === "textStyle" ? (
+                <Heading key={id} editor={editor} />
+              ) : (
+                <ToolButton key={id} tool={tools[id]} pressed={active[id]} />
+              ),
+            )}
           </Fragment>
         ))}
         <div className="min-w-2 grow" />

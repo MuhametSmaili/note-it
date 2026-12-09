@@ -153,7 +153,8 @@ const NoteEditor = () => {
     };
   }, []);
   if (error) return <div role="alert">{error}</div>;
-  return draft ? (
+  if (!draft) return <output>Loading notes…</output>;
+  return (
     <DraftEditor
       key={draft.id}
       draft={draft}
@@ -163,8 +164,6 @@ const NoteEditor = () => {
         setDraft(state.draft);
       }}
     />
-  ) : (
-    <output>Loading notes…</output>
   );
 };
 export default NoteEditor;
