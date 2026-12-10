@@ -1,32 +1,61 @@
 import { Button } from "@components";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
-import { DownloadNote } from "./menu-item/download-note";
+import type { ComponentType, SVGProps } from "react";
+import { Fragment } from "react";
+import type { MenuItem } from "./menu";
+import { Menu } from "./menu";
 import { Heading } from "./menu-item/heading";
 import { SaveNote } from "./menu-item/save-note";
-import { ScreenshotArea } from "./menu-item/screenshot-area";
+import { ScreenshotArea, takeScreenshot } from "./menu-item/screenshot-area";
+import { useDownloadNote } from "./menu-item/use-download-note.hook";
+import type { ToolId } from "./toolbar-layout";
+import { toolGroups, useToolbarLayout } from "./toolbar-layout";
 
 import Bold from "@icons/bold.svg";
 import BulletPoints from "@icons/bullet-points-dots.svg";
 import ClearFormatting from "@icons/clear-formatting.svg";
 import CodeArrows from "@icons/code-arrows.svg";
-import DeleteIcon from "@icons/delete.svg";
+import DotsThree from "@icons/dots-three.svg";
 import Italic from "@icons/italic.svg";
 import Quote from "@icons/quote.svg";
 import Redo from "@icons/redo.svg";
 import Underline from "@icons/underline.svg";
 import Undo from "@icons/undo.svg";
-import NoteIt from "@icons/note-it.svg";
 
 type MenuBarProps = {
   editor: Editor;
   onSave: () => void;
+  onDelete: () => void;
+  canDelete: boolean;
 };
 
-export const MenuBar = ({ editor, onSave }: MenuBarProps) => {
+type Tool = {
+  label: string;
+  icon: ComponentType<SVGProps<SVGSVGElement>>;
+  run: () => void;
+};
+
+const Separator = () => <span aria-hidden="true" className="mx-1 h-5 shrink-0 border-l border-primary" />;
+
+const ToolButton = ({ tool: { label, icon: Icon, run }, pressed }: { tool: Tool; pressed: boolean | undefined }) => (
+  <Button
+    variant="inverse"
+    size="sm"
+    aria-label={label}
+    title={label}
+    aria-pressed={pressed}
+    active={pressed ?? false}
+    onClick={run}
+  >
+    <Icon />
+  </Button>
+);
+
+export const MenuBar = ({ editor, onSave, onDelete, canDelete }: MenuBarProps) => {
   const active = useEditorState({
     editor,
-    selector: ({ editor: current }) => ({
+    selector: ({ editor: current }): Partial<Record<ToolId, boolean>> => ({
       bold: current.isActive("bold"),
       italic: current.isActive("italic"),
       underline: current.isActive("underline"),
@@ -35,103 +64,68 @@ export const MenuBar = ({ editor, onSave }: MenuBarProps) => {
       codeBlock: current.isActive("codeBlock"),
     }),
   });
+  const { rowRef, layout } = useToolbarLayout();
+  const pdf = useDownloadNote(editor);
+
+  const chain = () => editor.chain().focus();
+  const tools: Record<ToolId, Tool> = {
+    undo: { label: "Undo", icon: Undo, run: () => chain().undo().run() },
+    redo: { label: "Redo", icon: Redo, run: () => chain().redo().run() },
+    bold: { label: "Bold", icon: Bold, run: () => chain().toggleBold().run() },
+    italic: { label: "Italic", icon: Italic, run: () => chain().toggleItalic().run() },
+    underline: { label: "Underline", icon: Underline, run: () => chain().toggleUnderline().run() },
+    bulletList: { label: "Bullet list", icon: BulletPoints, run: () => chain().toggleBulletList().run() },
+    blockquote: { label: "Blockquote", icon: Quote, run: () => chain().toggleBlockquote().run() },
+    codeBlock: { label: "Code block", icon: CodeArrows, run: () => chain().toggleCodeBlock().run() },
+    clear: { label: "Clear formatting", icon: ClearFormatting, run: () => chain().unsetAllMarks().run() },
+  };
+
+  const sections = toolGroups
+    .map((group) => group.filter((id) => id === "textStyle" || !layout.hidden.includes(id)))
+    .filter((group) => group.length > 0);
+  const hiddenTools = toolGroups.flat().filter((id): id is ToolId => id !== "textStyle" && layout.hidden.includes(id));
+
+  const moreItems: MenuItem[] = [
+    ...hiddenTools.map((id) => ({ label: tools[id].label, onSelect: tools[id].run, checked: active[id] })),
+    ...(layout.screenshotInMenu
+      ? [{ label: "Take screenshot", onSelect: takeScreenshot, separator: hiddenTools.length > 0 }]
+      : []),
+    {
+      label: "Download note as PDF",
+      onSelect: pdf.download,
+      disabled: pdf.isDownloading,
+      separator: hiddenTools.length > 0 || layout.screenshotInMenu,
+    },
+    { label: "Delete note", onSelect: onDelete, disabled: !canDelete, danger: true, separator: true },
+  ];
+
   return (
     <>
-      <div className="flex flex-row flex-wrap items-center text-primary">
-        <Button aria-label="Undo" variant="inverse" size="sm" onClick={() => editor.chain().focus().undo().run()}>
-          <Undo />
-        </Button>
-        <Button aria-label="Redo" variant="inverse" size="sm" onClick={() => editor.chain().focus().redo().run()}>
-          <Redo />
-        </Button>
-        <Button
-          variant="inverse"
-          size="sm"
-          onClick={() => editor.chain().focus().toggleBold().run()}
-          aria-label="Bold"
-          aria-pressed={active.bold}
-          active={active.bold}
+      <div ref={rowRef} className="flex flex-row items-center text-primary">
+        {sections.map((group, index) => (
+          <Fragment key={group[0]}>
+            {index > 0 ? <Separator /> : null}
+            {group.map((id) =>
+              id === "textStyle" ? (
+                <Heading key={id} editor={editor} />
+              ) : (
+                <ToolButton key={id} tool={tools[id]} pressed={active[id]} />
+              ),
+            )}
+          </Fragment>
+        ))}
+        <div className="min-w-2 grow" />
+        {layout.screenshotInMenu ? null : <ScreenshotArea />}
+        <Menu
+          label="More"
+          title="More"
+          align="right"
+          items={moreItems}
+          className="min-w-8 justify-center [&_svg]:size-5"
         >
-          <Bold />
-        </Button>
-        <Button
-          variant="inverse"
-          size="sm"
-          onClick={() => editor.chain().focus().toggleItalic().run()}
-          aria-label="Italic"
-          aria-pressed={active.italic}
-          active={active.italic}
-        >
-          <Italic />
-        </Button>
-        <Button
-          variant="inverse"
-          size="sm"
-          onClick={() => editor.commands.toggleUnderline()}
-          aria-label="Underline"
-          aria-pressed={active.underline}
-          active={active.underline}
-        >
-          <Underline />
-        </Button>
-        <Heading editor={editor} />
-        <Button
-          size="sm"
-          variant="inverse"
-          onClick={() => editor.chain().focus().toggleBulletList().run()}
-          aria-label="Bullet list"
-          aria-pressed={active.bulletList}
-          active={active.bulletList}
-        >
-          <BulletPoints />
-        </Button>
-        <Button
-          size="sm"
-          variant="inverse"
-          onClick={() => editor.chain().focus().toggleBlockquote().run()}
-          aria-label="Blockquote"
-          aria-pressed={active.blockquote}
-          active={active.blockquote}
-        >
-          <Quote />
-        </Button>
-        <Button
-          size="sm"
-          variant="inverse"
-          onClick={() => editor.chain().focus().toggleCodeBlock().run()}
-          aria-label="Code block"
-          aria-pressed={active.codeBlock}
-          active={active.codeBlock}
-        >
-          <CodeArrows />
-        </Button>
-        <Button
-          onClick={() => editor.chain().focus().unsetAllMarks().run()}
-          aria-label="Clear formatting"
-          size="sm"
-          variant="inverse"
-          className="border-r-primary"
-        >
-          <ClearFormatting />
-        </Button>
-        <div className="relative mx-2 h-5 border-r-[1px] border-r-primary" />
-        <div className="flex h-full grow items-center justify-center select-none">
-          <NoteIt />
-        </div>
-        <div className="relative mx-2 h-5 border-r-[1px] border-r-primary" />
-        <Button
-          aria-label="Delete note"
-          onClick={() => alert("implement")}
-          size="sm"
-          variant="inverse"
-          className="border-r-primary"
-        >
-          <DeleteIcon />
-        </Button>
-
-        <DownloadNote editor={editor} />
+          <DotsThree aria-hidden="true" />
+        </Menu>
         <SaveNote onSave={onSave} />
-        <ScreenshotArea />
       </div>
       <div className="icon-circle relative my-2 block w-full border-b border-primary" />
     </>

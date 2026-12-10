@@ -1,9 +1,9 @@
-import { Button } from "@components";
+import { Button, ConfirmNoteDeletion } from "@components";
 import { notes } from "@app/notes";
-import type { Draft } from "@modules/notes";
+import type { Draft, NotesState } from "@modules/notes";
 import { createEditorExtensions, hasNoteContent } from "@modules/rich-text";
 import type { Editor, JSONContent } from "@tiptap/react";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { useEffect, useRef, useState } from "react";
 import { useTab } from "@app/providers/active-tab.provider";
 import { useEditorStyle } from "@hooks/use-editor-appearance.hook";
@@ -12,11 +12,18 @@ import { paste } from "./utils/paste-handler";
 
 const titleOf = (editor: Editor) => editor.getText().trim().split("\n")[0] || "Image note";
 
-function DraftEditor({ draft }: { readonly draft: Draft }) {
+type DraftEditorProps = {
+  readonly draft: Draft;
+  readonly autofocus: boolean;
+  readonly onDeleted: (state: NotesState) => void;
+};
+
+function DraftEditor({ draft, autofocus, onDeleted }: DraftEditorProps) {
   const [session] = useState(() => notes.edit(draft));
   const [content] = useState(() => draft.noteContent);
   const latestOperation = useRef(0);
   const [feedback, setFeedback] = useState<{ kind: "error" | "success"; message: string } | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const { dispatch } = useTab();
   const editorStyle = useEditorStyle();
 
@@ -48,6 +55,7 @@ function DraftEditor({ draft }: { readonly draft: Draft }) {
     extensions: createEditorExtensions(),
     shouldRerenderOnTransaction: true,
     content,
+    autofocus,
     editorProps: {
       handleDOMEvents: {
         paste,
@@ -69,6 +77,26 @@ function DraftEditor({ draft }: { readonly draft: Draft }) {
     });
   };
 
+  const isEmpty = useEditorState({ editor, selector: ({ editor: current }) => current?.isEmpty ?? true });
+
+  const discard = async (document: JSONContent) => {
+    const target = await session.update(document);
+    if (draft.noteId === null || draft.baseRevision === null) return notes.startDraft(target);
+    const { draft: detached } = await notes.deleteNote(draft.noteId, draft.baseRevision);
+    return notes.startDraft({ id: target.id, revision: detached.revision });
+  };
+
+  const deleteOpenNote = () => {
+    setConfirmingDelete(false);
+    if (!editor || !editor.isEditable) return;
+    editor.setEditable(false, false);
+    observe(discard(editor.getJSON()).then(onDeleted), "", {
+      onFailure: () => {
+        if (!editor.isDestroyed) editor.setEditable(true, false);
+      },
+    });
+  };
+
   const saveCopy = () => {
     if (!editor || !hasNoteContent(editor.getJSON())) return;
     observe(notes.createNote(editor.getJSON(), titleOf(editor)), "Saved a copy to Collections");
@@ -76,7 +104,23 @@ function DraftEditor({ draft }: { readonly draft: Draft }) {
 
   return (
     <>
-      {editor && <MenuBar editor={editor} onSave={save} />}
+      {confirmingDelete ? (
+        <ConfirmNoteDeletion
+          onConfirmHandler={deleteOpenNote}
+          onDeclineHandler={() => {
+            setConfirmingDelete(false);
+            editor?.commands.focus();
+          }}
+        />
+      ) : null}
+      {editor && (
+        <MenuBar
+          editor={editor}
+          onSave={save}
+          onDelete={() => setConfirmingDelete(true)}
+          canDelete={draft.noteId !== null || !isEmpty}
+        />
+      )}
       {feedback?.kind === "error" ? (
         <div role="alert">
           {feedback.message}
@@ -92,6 +136,7 @@ function DraftEditor({ draft }: { readonly draft: Draft }) {
 
 const NoteEditor = () => {
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [replaced, setReplaced] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
@@ -108,6 +153,17 @@ const NoteEditor = () => {
     };
   }, []);
   if (error) return <div role="alert">{error}</div>;
-  return draft ? <DraftEditor draft={draft} /> : <output>Loading notes…</output>;
+  if (!draft) return <output>Loading notes…</output>;
+  return (
+    <DraftEditor
+      key={draft.id}
+      draft={draft}
+      autofocus={replaced}
+      onDeleted={(state) => {
+        setReplaced(true);
+        setDraft(state.draft);
+      }}
+    />
+  );
 };
 export default NoteEditor;

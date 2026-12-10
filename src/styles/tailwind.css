@@ -42,6 +42,7 @@
   --text-color-sidebar-icon: hsl(var(--color-sidebar-icon));
   --text-color-sidebar-accent: hsl(var(--color-sidebar-accent));
   --text-color-brand: hsl(var(--color-text-brand));
+  --text-color-danger: hsl(var(--color-text-danger));
 
   --accent-color-brand: hsl(var(--color-text-brand));
 
@@ -98,6 +99,7 @@
     --palette-blue-500: 200 80.3% 49.8%;
     --palette-blue-600: 200 85% 34%;
     --palette-teal-500: 191.6 70.1% 43.3%;
+    --palette-red-400: 7 96.8% 75.3%;
     --palette-red-600: 4 74% 46%;
     --palette-sand-100: 38 69.2% 92.4%;
     --palette-sand-200: 38 45.8% 88.4%;
@@ -125,6 +127,7 @@
       --color-text-light: var(--palette-slate-600);
       --color-text-light2: var(--palette-slate-700);
       --color-text-brand: var(--palette-blue-600);
+      --color-text-danger: var(--palette-red-600);
 
       --color-border-primary: var(--palette-slate-300);
 
@@ -161,6 +164,7 @@
       --color-text-light: var(--palette-blue-300);
       --color-text-light2: var(--palette-slate-400);
       --color-text-brand: var(--palette-blue-500);
+      --color-text-danger: var(--palette-red-400);
 
       --color-border-primary: var(--palette-slate-700);
 
@@ -180,6 +184,7 @@
       --color-text-light: var(--palette-blue-300);
       --color-text-light2: var(--palette-slate-400);
       --color-text-brand: var(--palette-blue-500);
+      --color-text-danger: var(--palette-red-400);
 
       --color-border-primary: var(--palette-slate-800);
 
@@ -199,6 +204,7 @@
       --color-text-light: var(--palette-blue-300);
       --color-text-light2: var(--palette-slate-400);
       --color-text-brand: var(--palette-blue-500);
+      --color-text-danger: var(--palette-red-400);
 
       --color-border-primary: var(--palette-slate-850);
 

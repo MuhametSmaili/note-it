@@ -36,6 +36,12 @@ describe.each([
   };
   const click = (context: string, selector: string) =>
     browser.evaluate(context, `document.querySelector(${JSON.stringify(selector)}).click();`);
+  const chooseFromMore = async (context: string, label: string) => {
+    await click(context, '[aria-label="More"]');
+    const item = `[...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent === ${JSON.stringify(label)})`;
+    await waitFor(context, item);
+    await browser.evaluate(context, `${item}.click();`);
+  };
   const enterText = async (context: string, text: string) => {
     await browser.activate(context);
     await browser.evaluate(context, `document.querySelector('[contenteditable="true"]').focus();`);
@@ -432,7 +438,7 @@ describe.each([
     await openEditor();
     await enterText(page, "Shared PDF export");
 
-    await click(page, '[aria-label="Download note as PDF"]');
+    await chooseFromMore(page, "Download note as PDF");
 
     const document = await waitForDownload(
       "note-it.pdf",
@@ -445,7 +451,7 @@ describe.each([
     await openEditor({ currentNote: richNote });
     await waitFor(page, "document.querySelector('[contenteditable=\"true\"] h2')");
 
-    await click(page, '[aria-label="Download note as PDF"]');
+    await chooseFromMore(page, "Download note as PDF");
 
     const document = await waitForDownload(
       "note-it.pdf",

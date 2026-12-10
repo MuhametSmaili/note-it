@@ -9,7 +9,7 @@ const variantClasses = {
 };
 
 const sizeClasses = {
-  sm: " text-sm",
+  sm: "h-8 min-w-8 shrink-0 text-sm [&_svg]:size-5",
   md: "py-1 px-2 text-md",
 };
 
@@ -31,7 +31,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         type="button"
         ref={ref}
         className={clsx(
-          "flex items-center justify-center rounded-sm focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-70",
+          "flex items-center justify-center rounded-sm outline-hidden focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-70",
           variantClasses[variant],
           sizeClasses[size],
           active && "bg-highlight!",
@@ -43,7 +43,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       >
         {isLoading && <Spinner size="sm" className="text-current" />}
         {icon}
-        <span className="mx-2">{props.children || props.title}</span>
+        <span className={size === "sm" ? "mx-1.5" : "mx-2"}>{props.children || props.title}</span>
       </button>
     );
   },
