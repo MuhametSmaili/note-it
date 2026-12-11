@@ -10,7 +10,7 @@ test("keeps stored values that are allowed", () => {
     editorFontSize: 20,
     lineSpacing: 1,
     paragraphSpacing: 16,
-    coloredHeadings: false,
+    coloredAccents: false,
     editorWidth: "full",
   } as const;
 
@@ -24,7 +24,7 @@ test("replaces unknown or out-of-range values with their defaults", () => {
       editorFontSize: 40,
       lineSpacing: "2",
       paragraphSpacing: -1,
-      coloredHeadings: "yes",
+      coloredAccents: "yes",
       editorWidth: "narrow",
     }),
   ).toEqual(editorDefaults);
