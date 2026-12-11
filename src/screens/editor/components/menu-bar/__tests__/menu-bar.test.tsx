@@ -84,6 +84,32 @@ it("clears marks from the selection", () => {
   expect(editor.getHTML()).toBe("<p>Styled</p>");
 });
 
+it.each([
+  { block: "heading", html: "<h2><strong>Styled</strong></h2>" },
+  { block: "bullet list", html: "<ul><li><p><em>Styled</em></p></li></ul>" },
+  { block: "numbered list", html: "<ol><li><p>Styled</p></li></ol>" },
+  { block: "quote", html: "<blockquote><p><u>Styled</u></p></blockquote>" },
+  { block: "code block", html: "<pre><code>Styled</code></pre>" },
+])("turns a $block back into a plain paragraph", ({ html }) => {
+  editor.commands.setContent(`${html}<p>End</p>`);
+  editor.commands.selectAll();
+  renderMenuBar();
+
+  fireEvent.click(screen.getByRole("button", { name: "Clear formatting" }));
+
+  expect(editor.getHTML()).toBe("<p>Styled</p><p>End</p>");
+});
+
+it("clears only the blocks in the selection", () => {
+  editor.commands.setContent("<h1>Title</h1><blockquote><p>Quoted</p></blockquote><p>End</p>");
+  editor.commands.setTextSelection(10);
+  renderMenuBar();
+
+  fireEvent.click(screen.getByRole("button", { name: "Clear formatting" }));
+
+  expect(editor.getHTML()).toBe("<h1>Title</h1><p>Quoted</p><p>End</p>");
+});
+
 it("names every toolbar button in a tooltip", () => {
   renderMenuBar();
 

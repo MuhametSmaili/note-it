@@ -77,7 +77,7 @@ export const MenuBar = ({ editor, onSave, onDelete, canDelete }: MenuBarProps) =
     bulletList: { label: "Bullet list", icon: BulletPoints, run: () => chain().toggleBulletList().run() },
     blockquote: { label: "Blockquote", icon: Quote, run: () => chain().toggleBlockquote().run() },
     codeBlock: { label: "Code block", icon: CodeArrows, run: () => chain().toggleCodeBlock().run() },
-    clear: { label: "Clear formatting", icon: ClearFormatting, run: () => chain().unsetAllMarks().run() },
+    clear: { label: "Clear formatting", icon: ClearFormatting, run: () => chain().clearNodes().unsetAllMarks().run() },
   };
 
   const sections = toolGroups
