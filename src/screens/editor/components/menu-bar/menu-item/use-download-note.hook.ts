@@ -1,4 +1,5 @@
 import type { Editor } from "@tiptap/react";
+import type { Content } from "pdfmake/interfaces";
 import { useState } from "react";
 
 async function downloadPdf(content: string) {
@@ -10,7 +11,8 @@ async function downloadPdf(content: string) {
   pdfMake.addVirtualFileSystem(pdfFonts);
   await pdfMake
     .createPdf({
-      content: htmlToPdfMake(content),
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- html-to-pdfmake's types are intentionally loose to avoid a pdfmake dependency.
+      content: htmlToPdfMake(content) as Content,
       info: { author: "NoteIt", creationDate: new Date(), title: "note" },
     })
     .download("note-it.pdf");
