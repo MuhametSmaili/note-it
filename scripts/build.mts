@@ -16,11 +16,12 @@ const require = createRequire(import.meta.url);
 const libraries = new URL("../build/.shared/libraries/", import.meta.url);
 const coreDirectory = path.dirname(require.resolve("tesseract.js-core"));
 await mkdir(libraries, { recursive: true });
+const coreFiles = await readdir(coreDirectory);
 await Promise.all([
   copyFile(require.resolve("tesseract.js/dist/worker.min.js"), new URL("worker.min.js", libraries)),
   copyFile(require.resolve("tesseract.js/LICENSE.md"), new URL("tesseract.js-LICENSE.md", libraries)),
   copyFile(path.join(coreDirectory, "LICENSE"), new URL("tesseract.js-core-LICENSE", libraries)),
-  ...(await readdir(coreDirectory))
+  ...coreFiles
     .filter((file) => file.endsWith("-lstm.wasm.js"))
     .map((file) => copyFile(path.join(coreDirectory, file), new URL(file, libraries))),
 ]);
@@ -77,7 +78,7 @@ for (const config of [pages, scriptConfig("background"), scriptConfig("crop-area
     plugins: [...(config.plugins ?? []), packagePlugin()],
     configFile: false,
     mode: watch ? "development" : "production",
-    css: { ...config.css, devSourcemap: watch },
+    dev: { ...config.dev, sourcemap: { css: watch } },
     define: { "process.env.NODE_ENV": JSON.stringify(watch ? "development" : "production") },
     build: {
       ...config.build,
