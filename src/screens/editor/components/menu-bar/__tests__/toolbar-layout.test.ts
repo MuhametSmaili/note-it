@@ -16,7 +16,7 @@ it("then moves formatting tools, least used first", () => {
 it("always keeps bold and italic on the toolbar", () => {
   const { hidden } = toolbarLayout(lastLayoutStep);
 
-  expect(hidden).toHaveLength(7);
+  expect(hidden).toHaveLength(8);
   expect(hidden).not.toContain("bold");
   expect(hidden).not.toContain("italic");
 });

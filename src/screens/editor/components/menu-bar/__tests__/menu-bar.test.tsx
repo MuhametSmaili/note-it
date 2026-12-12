@@ -63,6 +63,7 @@ it.each([
 
 it.each([
   { button: "Bullet list", html: "<ul><li><p>Formatted note</p></li></ul>" },
+  { button: "Numbered list", html: "<ol><li><p>Formatted note</p></li></ol>" },
   { button: "Blockquote", html: "<blockquote><p>Formatted note</p></blockquote>" },
   { button: "Code block", html: "<pre><code>Formatted note</code></pre>" },
 ])("turns the paragraph into a $button", ({ button, html }) => {
@@ -113,7 +114,17 @@ it("clears only the blocks in the selection", () => {
 it("names every toolbar button in a tooltip", () => {
   renderMenuBar();
 
-  for (const name of ["Undo", "Redo", "Bold", "Italic", "Underline", "Bullet list", "Blockquote", "Code block"]) {
+  for (const name of [
+    "Undo",
+    "Redo",
+    "Bold",
+    "Italic",
+    "Underline",
+    "Bullet list",
+    "Numbered list",
+    "Blockquote",
+    "Code block",
+  ]) {
     expect(screen.getByRole("button", { name })).toHaveAttribute("title", name);
   }
   expect(screen.getByRole("button", { name: /^Text style/ })).toHaveAttribute("title", "Text style");
