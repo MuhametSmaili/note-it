@@ -91,7 +91,7 @@ export const ScreenshotScreen: React.FC = () => {
         <div className="mr-5 flex h-60 w-2/3 items-center justify-center overflow-hidden">
           <img src={imageSrc} className="object-cover" alt="Selected screenshot area" />
         </div>
-        <div className="flex w-1/3 flex-col pt-7">
+        <div className="flex w-1/3 flex-col pt-8">
           <SelectField
             options={tesseractLanguages}
             onChange={(e) => setLanguage(e.target.value)}

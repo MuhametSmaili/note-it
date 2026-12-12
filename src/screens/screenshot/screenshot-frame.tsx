@@ -22,7 +22,7 @@ export const ScreenshotFrame = () => {
     <div className={"fixed right-0 bottom-0 z-[9999] m-1 min-h-[335px] min-w-[600px] rounded-sm bg-primary p-2"}>
       <div
         className="z-[1] flex items-center justify-center"
-        style={{ position: "absolute", right: "25px", top: "25px" }}
+        style={{ position: "absolute", right: "24px", top: "24px" }}
       >
         <button
           type="button"

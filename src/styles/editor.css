@@ -35,7 +35,7 @@
 }
 
 .ProseMirror img {
-  border-radius: 5px;
+  @apply rounded-sm;
 }
 
 .ProseMirror ul {
@@ -81,7 +81,7 @@
 @utility note-editor {
   & .ProseMirror {
     padding-left: max(0px, calc((100% - var(--editor-max-width, 100%)) / 2));
-    padding-right: max(5px, calc((100% - var(--editor-max-width, 100%)) / 2));
+    padding-right: max(4px, calc((100% - var(--editor-max-width, 100%)) / 2));
   }
 }
 

@@ -73,7 +73,7 @@ test("renders custom editor typography and spacing", async ({ page, extensionUrl
   await expect(editor.locator("ul")).toHaveCSS("list-style-type", "disc");
   await expect(editor.locator("ul")).toHaveCSS("padding-left", "28px");
   await expect(editor.locator("blockquote")).toHaveCSS("border-left-width", "2px");
-  await expect(editor.locator("code")).toHaveCSS("border-radius", "5px");
+  await expect(editor.locator("code")).toHaveCSS("border-radius", "8px");
   await expect(page.getByRole("button", { name: "Bold", exact: true })).toHaveCSS("cursor", "pointer");
 });
 
@@ -121,7 +121,7 @@ for (const pageTheme of ["white", "midnight"]) {
       await expect(label).toHaveCSS("background-color", theme.background);
       await expect(label).toHaveCSS("color", theme.text);
       await expect(label).toHaveCSS("border-color", theme.border);
-      await expect(label).toHaveCSS("border-radius", "5px");
+      await expect(label).toHaveCSS("border-radius", "8px");
     }
   });
 }

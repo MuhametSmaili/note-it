@@ -26,7 +26,7 @@ export const Heading = ({ editor }: { editor: Editor }) => {
       label={`Text style: ${current.label}`}
       title="Text style"
       align="left"
-      className="gap-0.5 px-1.5"
+      className="gap-1 px-1.5"
       items={textStyles.map((style) => ({
         label: style.label,
         className: style.level ? "font-semibold" : "",
