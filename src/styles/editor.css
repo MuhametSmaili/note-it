@@ -94,3 +94,8 @@
   margin-inline: auto;
   overflow: hidden;
 }
+
+.ProseMirror .suggestion.is-empty::after {
+  content: attr(data-decoration-content);
+  @apply text-light2;
+}
