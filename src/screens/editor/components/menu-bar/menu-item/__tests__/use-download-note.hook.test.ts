@@ -3,8 +3,26 @@ import { Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import pdfMake from "pdfmake/build/pdfmake";
+import type { TDocumentDefinitions } from "pdfmake/interfaces";
 import { richNote } from "../../../../../../../test/fixtures/rich-note";
 import { useDownloadNote } from "../use-download-note.hook";
+
+const appearance = vi.hoisted(() => ({ lineSpacing: 1.5 }));
+
+vi.mock("@hooks/use-editor-appearance.hook", () => ({
+  useEditorAppearance: () => appearance,
+}));
+
+const collectLineHeights = (value: unknown): number[] => {
+  if (Array.isArray(value)) return value.flatMap(collectLineHeights);
+  if (typeof value !== "object" || value === null) return [];
+  const own = "lineHeight" in value && typeof value.lineHeight === "number" ? [value.lineHeight] : [];
+  return [...own, ...Object.values(value).flatMap(collectLineHeights)];
+};
+
+beforeEach(() => {
+  appearance.lineSpacing = 1.5;
+});
 
 it("exports rich text, fonts, links, and metadata to PDF", async () => {
   const editor = new Editor({
@@ -66,6 +84,38 @@ it("exports rich text, fonts, links, and metadata to PDF", async () => {
     } finally {
       await loading.destroy();
     }
+  } finally {
+    vi.restoreAllMocks();
+    editor.destroy();
+  }
+});
+
+it("applies the editor line spacing to the exported PDF", async () => {
+  appearance.lineSpacing = 1.8;
+  const editor = new Editor({
+    extensions: [StarterKit],
+    content:
+      "<h1>Heading</h1><p>Paragraph text</p><ul><li><p>List item</p></li></ul><blockquote><p>Quote</p></blockquote><pre><code>Code</code></pre>",
+  });
+  const createPdf = pdfMake.createPdf.bind(pdfMake);
+  let definition: TDocumentDefinitions | undefined;
+  vi.spyOn(pdfMake, "createPdf").mockImplementation((...args) => {
+    definition = args[0];
+    const document = createPdf(...args);
+    document.download = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    return document;
+  });
+
+  try {
+    const { result } = renderHook(() => useDownloadNote(editor));
+
+    act(() => result.current.download());
+    await waitFor(() => expect(result.current.isDownloading).toBe(false));
+
+    expect(definition?.defaultStyle).toEqual({ lineHeightMode: "css" });
+    const lineHeights = collectLineHeights(definition?.content);
+    expect(lineHeights).toContain(1.8);
+    expect(lineHeights).toContain(1.3);
   } finally {
     vi.restoreAllMocks();
     editor.destroy();
