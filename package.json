@@ -40,9 +40,6 @@
   "overrides": {
     "@rolldown/plugin-babel": {
       "@babel/plugin-transform-runtime": "^7.29.0"
-    },
-    "@types/html-to-pdfmake": {
-      "@types/pdfmake": "$@types/pdfmake"
     }
   },
   "dependencies": {
@@ -74,7 +71,6 @@
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
     "@types/chrome": "0.3.10",
-    "@types/html-to-pdfmake": "2.5.0",
     "@types/node": "26.6.11",
     "@types/pdfmake": "0.3.5",
     "@types/react": "19.3.3",
@@ -86,7 +82,7 @@
     "jsdom": "31.0.1",
     "lint-staged": "17.7.0",
     "oxc-resolver": "11.25.0",
-    "oxc-transform-react": "0.158.0",
+    "oxc-transform-react": "0.156.0",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
     "oxlint-tsgolint": "7.0.2009",
