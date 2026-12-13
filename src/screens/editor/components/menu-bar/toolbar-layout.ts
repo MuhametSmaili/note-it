@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 export const toolGroups = [
   ["undo", "redo"],
   ["bold", "italic", "underline"],
-  ["textStyle", "bulletList", "blockquote", "codeBlock"],
+  ["textStyle", "bulletList", "orderedList", "blockquote", "codeBlock"],
   ["clear"],
 ] as const;
 
@@ -16,6 +16,7 @@ const overflowOrder: readonly ToolId[] = [
   "redo",
   "undo",
   "underline",
+  "orderedList",
   "bulletList",
 ];
 

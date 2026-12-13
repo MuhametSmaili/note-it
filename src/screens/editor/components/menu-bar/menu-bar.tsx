@@ -18,6 +18,7 @@ import ClearFormatting from "@icons/clear-formatting.svg";
 import CodeArrows from "@icons/code-arrows.svg";
 import DotsThree from "@icons/dots-three.svg";
 import Italic from "@icons/italic.svg";
+import ListNumbers from "@icons/list-numbers.svg";
 import Quote from "@icons/quote.svg";
 import Redo from "@icons/redo.svg";
 import Underline from "@icons/underline.svg";
@@ -60,6 +61,7 @@ export const MenuBar = ({ editor, onSave, onDelete, canDelete }: MenuBarProps) =
       italic: current.isActive("italic"),
       underline: current.isActive("underline"),
       bulletList: current.isActive("bulletList"),
+      orderedList: current.isActive("orderedList"),
       blockquote: current.isActive("blockquote"),
       codeBlock: current.isActive("codeBlock"),
     }),
@@ -75,9 +77,10 @@ export const MenuBar = ({ editor, onSave, onDelete, canDelete }: MenuBarProps) =
     italic: { label: "Italic", icon: Italic, run: () => chain().toggleItalic().run() },
     underline: { label: "Underline", icon: Underline, run: () => chain().toggleUnderline().run() },
     bulletList: { label: "Bullet list", icon: BulletPoints, run: () => chain().toggleBulletList().run() },
+    orderedList: { label: "Numbered list", icon: ListNumbers, run: () => chain().toggleOrderedList().run() },
     blockquote: { label: "Blockquote", icon: Quote, run: () => chain().toggleBlockquote().run() },
     codeBlock: { label: "Code block", icon: CodeArrows, run: () => chain().toggleCodeBlock().run() },
-    clear: { label: "Clear formatting", icon: ClearFormatting, run: () => chain().unsetAllMarks().run() },
+    clear: { label: "Clear formatting", icon: ClearFormatting, run: () => chain().clearNodes().unsetAllMarks().run() },
   };
 
   const sections = toolGroups

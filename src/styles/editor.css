@@ -42,6 +42,10 @@
   @apply list-disc pl-7;
 }
 
+.ProseMirror ol {
+  @apply list-decimal pl-7;
+}
+
 .ProseMirror blockquote {
   @apply ml-5 border-l-2 border-solid border-primary pl-7 text-light2 italic;
 }
@@ -93,4 +97,9 @@
   max-width: var(--editor-max-width, 100%);
   margin-inline: auto;
   overflow: hidden;
+}
+
+.ProseMirror .suggestion.is-empty::after {
+  content: attr(data-decoration-content);
+  @apply text-light2;
 }

@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTab } from "@app/providers/active-tab.provider";
 import { useEditorStyle } from "@hooks/use-editor-appearance.hook";
 import { MenuBar } from "./components/menu-bar/menu-bar";
+import { SlashCommands } from "./components/slash-command/slash-command";
 import { paste } from "./utils/paste-handler";
 
 const titleOf = (editor: Editor) => editor.getText().trim().split("\n")[0] || "Image note";
@@ -52,7 +53,7 @@ function DraftEditor({ draft, autofocus, onDeleted }: DraftEditorProps) {
   const persistDraft = (document: JSONContent) => observe(session.update(document));
 
   const editor = useEditor({
-    extensions: createEditorExtensions(),
+    extensions: [...createEditorExtensions(), SlashCommands],
     shouldRerenderOnTransaction: true,
     content,
     autofocus,
