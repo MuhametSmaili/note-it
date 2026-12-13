@@ -49,8 +49,12 @@
 :is(.ProseMirror, .editor-preview) :is(h1, h2, h3) {
   line-height: 1.3;
   margin-top: calc(var(--editor-paragraph-spacing, 2px) + 4px);
-  color: var(--editor-heading-color, hsl(var(--color-text-primary)));
+  color: var(--editor-accent-color, hsl(var(--color-text-primary)));
   @apply font-bold;
+}
+
+:is(.ProseMirror, .editor-preview) li::marker {
+  color: var(--editor-accent-color, hsl(var(--color-text-primary)));
 }
 
 :is(.ProseMirror, .editor-preview) h1 {

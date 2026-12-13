@@ -20,7 +20,7 @@ test("applies the editor settings chosen in Settings and keeps them after reload
   await page.getByRole("button", { name: "Increase text size" }).click();
   await page.getByRole("slider", { name: "Line spacing" }).fill("2");
   await page.getByRole("slider", { name: "Paragraph spacing" }).fill("10");
-  await page.getByRole("checkbox", { name: "Colored headings" }).uncheck();
+  await page.getByRole("checkbox", { name: "Colored accents" }).uncheck();
   await page.getByText("Comfortable", { exact: true }).click();
   await page.reload();
   await editor.waitFor();
@@ -91,4 +91,24 @@ test("falls back to the defaults for stored values it doesn't accept", async ({
   await expect(editor).toHaveCSS("font-family", /Figtree Variable/);
   await expect(editor).toHaveCSS("font-size", "16px");
   await expect(editor).toHaveCSS("line-height", "24px");
+});
+
+test("colors list bullets with the headings until Colored accents is turned off", async ({
+  page,
+  serviceWorker,
+  extensionUrl,
+}) => {
+  await seedStorage(serviceWorker, {
+    currentNote: { id: undefined, title: "Accents", isFavorite: false, noteContent: "<ul><li>Bullet</li></ul>" },
+  });
+  await page.goto(`${extensionUrl}/popup.html`);
+  const bullet = page.locator('[contenteditable="true"] li');
+  const bulletColor = () => bullet.evaluate((item) => getComputedStyle(item, "::marker").color);
+
+  await expect.poll(bulletColor).toBe("rgb(3, 60, 89)");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Colored accents" }).uncheck();
+  await page.getByRole("button", { name: "Write", exact: true }).click();
+
+  await expect.poll(bulletColor).toBe("rgb(1, 17, 24)");
 });

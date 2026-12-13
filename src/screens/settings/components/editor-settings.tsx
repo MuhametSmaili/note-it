@@ -86,11 +86,11 @@ export function EditorSettings() {
             onChange={(paragraphSpacing) => update({ paragraphSpacing })}
           />
         </Row>
-        <Row label="Colored headings">
+        <Row label="Colored accents" description="Headings, bullets and list numbers.">
           <Toggle
-            label="Colored headings"
-            checked={appearance.coloredHeadings}
-            onChange={(coloredHeadings) => update({ coloredHeadings })}
+            label="Colored accents"
+            checked={appearance.coloredAccents}
+            onChange={(coloredAccents) => update({ coloredAccents })}
           />
         </Row>
         <Row label="Note width" description="Only applies when Note It is open in a window.">
@@ -117,6 +117,10 @@ function EditorPreview() {
           line spacing between them.
         </p>
         <p>The gap above this line is the paragraph spacing.</p>
+        <ul className="list-disc pl-7">
+          <li>Bus tickets</li>
+          <li>Snacks for the road</li>
+        </ul>
       </div>
     </div>
   );

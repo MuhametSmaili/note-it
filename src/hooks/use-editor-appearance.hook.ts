@@ -22,6 +22,6 @@ export function editorStyle(appearance: EditorAppearance, inPopup: boolean): CSS
     "--editor-line-spacing": String(appearance.lineSpacing),
     "--editor-paragraph-spacing": `${appearance.paragraphSpacing}px`,
     "--editor-max-width": inPopup ? "100%" : editorMaxWidths[appearance.editorWidth],
-    "--editor-heading-color": appearance.coloredHeadings ? "hsl(var(--color-text-primary))" : "currentColor",
+    "--editor-accent-color": appearance.coloredAccents ? "hsl(var(--color-text-primary))" : "currentColor",
   };
 }
