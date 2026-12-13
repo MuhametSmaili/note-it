@@ -63,6 +63,7 @@ it.each([
 
 it.each([
   { button: "Bullet list", html: "<ul><li><p>Formatted note</p></li></ul>" },
+  { button: "Numbered list", html: "<ol><li><p>Formatted note</p></li></ol>" },
   { button: "Blockquote", html: "<blockquote><p>Formatted note</p></blockquote>" },
   { button: "Code block", html: "<pre><code>Formatted note</code></pre>" },
 ])("turns the paragraph into a $button", ({ button, html }) => {
@@ -84,10 +85,46 @@ it("clears marks from the selection", () => {
   expect(editor.getHTML()).toBe("<p>Styled</p>");
 });
 
+it.each([
+  { block: "heading", html: "<h2><strong>Styled</strong></h2>" },
+  { block: "bullet list", html: "<ul><li><p><em>Styled</em></p></li></ul>" },
+  { block: "numbered list", html: "<ol><li><p>Styled</p></li></ol>" },
+  { block: "quote", html: "<blockquote><p><u>Styled</u></p></blockquote>" },
+  { block: "code block", html: "<pre><code>Styled</code></pre>" },
+])("turns a $block back into a plain paragraph", ({ html }) => {
+  editor.commands.setContent(`${html}<p>End</p>`);
+  editor.commands.selectAll();
+  renderMenuBar();
+
+  fireEvent.click(screen.getByRole("button", { name: "Clear formatting" }));
+
+  expect(editor.getHTML()).toBe("<p>Styled</p><p>End</p>");
+});
+
+it("clears only the blocks in the selection", () => {
+  editor.commands.setContent("<h1>Title</h1><blockquote><p>Quoted</p></blockquote><p>End</p>");
+  editor.commands.setTextSelection(10);
+  renderMenuBar();
+
+  fireEvent.click(screen.getByRole("button", { name: "Clear formatting" }));
+
+  expect(editor.getHTML()).toBe("<h1>Title</h1><p>Quoted</p><p>End</p>");
+});
+
 it("names every toolbar button in a tooltip", () => {
   renderMenuBar();
 
-  for (const name of ["Undo", "Redo", "Bold", "Italic", "Underline", "Bullet list", "Blockquote", "Code block"]) {
+  for (const name of [
+    "Undo",
+    "Redo",
+    "Bold",
+    "Italic",
+    "Underline",
+    "Bullet list",
+    "Numbered list",
+    "Blockquote",
+    "Code block",
+  ]) {
     expect(screen.getByRole("button", { name })).toHaveAttribute("title", name);
   }
   expect(screen.getByRole("button", { name: /^Text style/ })).toHaveAttribute("title", "Text style");
