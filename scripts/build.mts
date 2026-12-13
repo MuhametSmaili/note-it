@@ -28,12 +28,13 @@ await Promise.all([
 
 const licenses = new URL("../build/.shared/licenses/", import.meta.url);
 await mkdir(licenses, { recursive: true });
+const fontLicenses = {
+  allo: path.join(path.dirname(require.resolve("allo-font/package.json")), "OFL.txt"),
+  newsreader: require.resolve("@fontsource-variable/newsreader/LICENSE"),
+  "ibm-plex-mono": require.resolve("@fontsource/ibm-plex-mono/LICENSE"),
+};
 await Promise.all(
-  [
-    ["@fontsource-variable/figtree", "figtree"],
-    ["@fontsource-variable/newsreader", "newsreader"],
-    ["@fontsource/ibm-plex-mono", "ibm-plex-mono"],
-  ].map(([font, name]) => copyFile(require.resolve(`${font}/LICENSE`), new URL(`${name}-OFL.txt`, licenses))),
+  Object.entries(fontLicenses).map(([name, license]) => copyFile(license, new URL(`${name}-OFL.txt`, licenses))),
 );
 
 const targets = ["chrome", "firefox"] as const;

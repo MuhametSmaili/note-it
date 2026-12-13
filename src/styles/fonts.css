@@ -1,5 +1,26 @@
-@import "@fontsource-variable/figtree/wght.css";
-@import "@fontsource-variable/figtree/wght-italic.css";
+@font-face {
+  font-family: "Allo";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("allo-font/fonts/webfonts/AlloVariableFriendly.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Allo";
+  font-style: italic;
+  font-display: swap;
+  font-weight: 100 500;
+  src: url("allo-font/fonts/webfonts/Allo-Oblique.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Allo";
+  font-style: italic;
+  font-display: swap;
+  font-weight: 600 900;
+  src: url("allo-font/fonts/webfonts/Allo-BoldOblique.woff2") format("woff2");
+}
 
 @font-face {
   font-family: "Newsreader Variable";
