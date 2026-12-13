@@ -9,7 +9,7 @@ export type EditorAppearance = {
   editorFontSize: number;
   lineSpacing: number;
   paragraphSpacing: number;
-  coloredHeadings: boolean;
+  coloredAccents: boolean;
   editorWidth: EditorWidth;
 };
 
@@ -18,7 +18,7 @@ export const editorKeys = [
   "editorFontSize",
   "lineSpacing",
   "paragraphSpacing",
-  "coloredHeadings",
+  "coloredAccents",
   "editorWidth",
 ] as const satisfies readonly (keyof EditorAppearance)[];
 
@@ -27,7 +27,7 @@ export const editorDefaults: EditorAppearance = {
   editorFontSize: 16,
   lineSpacing: 1.5,
   paragraphSpacing: 2,
-  coloredHeadings: true,
+  coloredAccents: true,
   editorWidth: "full",
 };
 
@@ -46,7 +46,7 @@ const isInRange = (value: unknown, { min, max }: { min: number; max: number }): 
   typeof value === "number" && value >= min && value <= max;
 
 export function editorAppearance(stored: Partial<Record<keyof EditorAppearance, unknown>>): EditorAppearance {
-  const { editorFont, editorFontSize, lineSpacing, paragraphSpacing, coloredHeadings, editorWidth } = stored;
+  const { editorFont, editorFontSize, lineSpacing, paragraphSpacing, coloredAccents, editorWidth } = stored;
   return {
     editorFont: isOneOf(editorFonts, editorFont) ? editorFont : editorDefaults.editorFont,
     editorFontSize: isInRange(editorFontSize, editorRanges.editorFontSize)
@@ -56,7 +56,7 @@ export function editorAppearance(stored: Partial<Record<keyof EditorAppearance, 
     paragraphSpacing: isInRange(paragraphSpacing, editorRanges.paragraphSpacing)
       ? paragraphSpacing
       : editorDefaults.paragraphSpacing,
-    coloredHeadings: typeof coloredHeadings === "boolean" ? coloredHeadings : editorDefaults.coloredHeadings,
+    coloredAccents: typeof coloredAccents === "boolean" ? coloredAccents : editorDefaults.coloredAccents,
     editorWidth: isOneOf(editorWidths, editorWidth) ? editorWidth : editorDefaults.editorWidth,
   };
 }
