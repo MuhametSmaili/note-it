@@ -21,7 +21,7 @@ const Sidebar = () => {
   } = useTab();
 
   return (
-    <div className="flex w-[70px] shrink-0 flex-col items-center bg-acent pt-2 text-primary">
+    <div className="flex w-18 shrink-0 flex-col items-center bg-acent pt-2 text-primary">
       <div className="mb-2">
         <Logo aria-hidden="true" />
       </div>

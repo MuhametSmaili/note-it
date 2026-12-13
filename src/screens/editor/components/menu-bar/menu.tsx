@@ -118,7 +118,7 @@ export const Menu = ({ label, title, items, align, className, children }: MenuPr
                   item.onSelect();
                 }}
                 className={clsx(
-                  "flex items-center gap-3 rounded-sm px-2 py-1.5 text-left text-md outline-hidden hover:bg-light focus-visible:bg-light disabled:cursor-not-allowed disabled:opacity-50",
+                  "flex items-center gap-3 rounded-xs px-2 py-1.5 text-left text-md outline-hidden hover:bg-light focus-visible:bg-light disabled:cursor-not-allowed disabled:opacity-50",
                   item.danger && "text-danger",
                   !item.danger && (item.radio && item.checked ? "text-brand" : "text-body"),
                 )}

@@ -30,7 +30,7 @@ const NoteContent = ({ note, onDeleteNoteHandler, onError }: NoteContentProps) =
   };
 
   return (
-    <div className="relative m-2 h-full max-h-[300px] max-w-[200px] overflow-hidden rounded-sm border border-primary">
+    <div className="relative m-2 h-full max-h-[300px] max-w-[200px] overflow-hidden rounded-md border border-primary">
       {confirmDelete ? (
         <ConfirmNoteDeletion
           onDeclineHandler={onDeleteNote}

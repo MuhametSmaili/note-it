@@ -36,7 +36,7 @@ export const ImageDropzone = ({ droppedImage, clearImage, onDrop }: ImageDropzon
           <button
             type="button"
             aria-label="Remove uploaded image"
-            className="absolute -top-6 -right-2 rounded-md bg-primary"
+            className="absolute -top-6 -right-2 rounded-full bg-primary"
             onClick={clearImage}
           >
             <Close className="text-primary" />

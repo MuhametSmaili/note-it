@@ -20,8 +20,9 @@
 
   --radius-*: initial;
   --radius-none: 0;
-  --radius-sm: 0.3125rem;
-  --radius-md: 1.25rem;
+  --radius-xs: 0.25rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
 
   --background-color-primary: hsl(var(--color-bg-primary));
   --background-color-light: hsl(var(--color-bg-light));

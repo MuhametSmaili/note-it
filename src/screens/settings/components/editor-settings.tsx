@@ -48,7 +48,7 @@ export function EditorSettings() {
         )}
       </div>
       <EditorPreview />
-      <div className="divide-y divide-primary rounded-sm bg-light">
+      <div className="divide-y divide-primary rounded-md bg-light">
         <Row label="Font">
           <Segmented
             label="Font"
@@ -109,7 +109,7 @@ export function EditorSettings() {
 
 function EditorPreview() {
   return (
-    <div className="mb-3 rounded-sm bg-light px-4 py-3" style={useEditorStyle()} aria-hidden="true">
+    <div className="mb-3 rounded-md bg-light px-4 py-3" style={useEditorStyle()} aria-hidden="true">
       <div className="editor-preview">
         <h2>Trip to Vushtrri</h2>
         <p>
