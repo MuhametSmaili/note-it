@@ -61,6 +61,8 @@ function DraftEditor({ draft, autofocus, onDeleted }: DraftEditorProps) {
       handleDOMEvents: {
         paste,
       },
+      scrollMargin: 16,
+      scrollThreshold: 16,
     },
     onUpdate: ({ editor: updatedEditor }) => persistDraft(updatedEditor.getJSON()),
   });
@@ -104,7 +106,7 @@ function DraftEditor({ draft, autofocus, onDeleted }: DraftEditorProps) {
   };
 
   return (
-    <>
+    <div className="flex h-full flex-col">
       {confirmingDelete ? (
         <ConfirmNoteDeletion
           onConfirmHandler={deleteOpenNote}
@@ -131,7 +133,7 @@ function DraftEditor({ draft, autofocus, onDeleted }: DraftEditorProps) {
       ) : null}
       {feedback?.kind === "success" ? <output>{feedback.message}</output> : null}
       <EditorContent editor={editor} className="note-editor text-body" style={editorStyle} />
-    </>
+    </div>
   );
 }
 

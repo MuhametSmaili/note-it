@@ -130,7 +130,7 @@ export const MenuBar = ({ editor, onSave, onDelete, canDelete }: MenuBarProps) =
         </Menu>
         <SaveNote onSave={onSave} />
       </div>
-      <div className="icon-circle relative my-2 block w-full border-b border-primary" />
+      <div className="icon-circle relative mt-2 block w-full border-b border-primary" />
     </>
   );
 };
