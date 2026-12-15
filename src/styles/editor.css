@@ -13,6 +13,12 @@
   @apply border-none;
 }
 
+.note-editor .ProseMirror {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
 .ProseMirror-focused {
   border: none;
   outline: none;
@@ -87,9 +93,14 @@
 }
 
 @utility note-editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0 -1rem -0.5rem;
+
   & .ProseMirror {
-    padding-left: max(0px, calc((100% - var(--editor-max-width, 100%)) / 2));
-    padding-right: max(4px, calc((100% - var(--editor-max-width, 100%)) / 2));
+    padding: 0.5rem max(1rem, calc((100% - var(--editor-max-width, 100%)) / 2)) 1rem;
   }
 }
 

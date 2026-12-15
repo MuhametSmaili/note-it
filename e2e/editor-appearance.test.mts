@@ -33,12 +33,11 @@ test("applies the editor settings chosen in Settings and keeps them after reload
   await expect(editor.locator("p").first()).toHaveJSProperty("clientWidth", 612);
 });
 
-test("uses the full width and Allo by default", async ({ page, extensionUrl }) => {
+test("uses Allo and colored headings by default", async ({ page, extensionUrl }) => {
   await page.setViewportSize({ width: 1280, height: 700 });
   await page.goto(`${extensionUrl}/popup.html`);
   const editor = page.locator('[contenteditable="true"]');
 
-  await expect(editor).toHaveCSS("padding-left", "0px");
   await expect(editor.locator("h1")).toHaveCSS("color", "rgb(3, 60, 89)");
   await expect(editor).toHaveCSS("font-family", /Allo Variable/);
   await expect(page.locator("body")).toHaveCSS("font-family", /Allo Variable/);
