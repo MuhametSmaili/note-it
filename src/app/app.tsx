@@ -16,7 +16,7 @@ const inPopup = platform.views.isPopup(window);
 
 export const App: React.FC = () => {
   const {
-    state: { activeTab },
+    state: { activeTab, focusMode },
   } = useTab();
 
   const theme = useTheme();
@@ -26,8 +26,11 @@ export const App: React.FC = () => {
   }, [theme]);
 
   return (
-    <div className={clsx("flex flex-row bg-primary", inPopup ? "h-[600px] w-[800px]" : "h-screen w-full")}>
-      <Sidebar />
+    <div
+      data-focus-mode={focusMode || undefined}
+      className={clsx("flex flex-row bg-primary", inPopup ? "h-[600px] w-[800px]" : "h-screen w-full")}
+    >
+      {focusMode ? null : <Sidebar />}
       <TabContent isActive={activeTab === 0}>
         <NoteEditor />
       </TabContent>

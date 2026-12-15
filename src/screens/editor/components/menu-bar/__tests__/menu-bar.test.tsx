@@ -29,7 +29,15 @@ vi.mock("../menu-item/screenshot-area", () => ({
 let editor: Editor;
 
 const renderMenuBar = ({ onDelete = vi.fn<() => void>(), canDelete = true } = {}) =>
-  render(<MenuBar editor={editor} onSave={vi.fn<() => void>()} onDelete={onDelete} canDelete={canDelete} />);
+  render(
+    <MenuBar
+      editor={editor}
+      onSave={vi.fn<() => void>()}
+      onDelete={onDelete}
+      onEnterFocusMode={vi.fn<() => void>()}
+      canDelete={canDelete}
+    />,
+  );
 
 const pressKey = (key: string) => fireEvent.keyDown(document.activeElement ?? document.body, { key });
 
@@ -193,16 +201,16 @@ it.each([
   }
 });
 
-it("keeps download and delete in the More menu", () => {
+it("keeps focus mode, download and delete in the More menu", () => {
   renderMenuBar();
 
-  const menu = openMore();
+  const items = within(openMore()).getAllByRole("menuitem");
 
-  expect(
-    within(menu)
-      .getAllByRole("menuitem")
-      .map((item) => item.textContent),
-  ).toEqual(["Download note as PDF", "Delete note"]);
+  expect(items).toHaveLength(3);
+  expect(items[0]).toHaveAccessibleName("Focus mode");
+  expect(items[0]).toHaveTextContent("Ctrl+Shift+F");
+  expect(items[1]).toHaveAccessibleName("Download note as PDF");
+  expect(items[2]).toHaveAccessibleName("Delete note");
   expect(screen.getByRole("button", { name: "Take screenshot" })).toBeVisible();
 });
 
@@ -232,11 +240,14 @@ it("moves through the More menu with the keyboard and closes on Escape", () => {
   pressKey("ArrowDown");
   const second = document.activeElement;
   pressKey("ArrowDown");
+  const third = document.activeElement;
+  pressKey("ArrowDown");
   const wrapped = document.activeElement;
   pressKey("Escape");
 
-  expect(first).toHaveAccessibleName("Download note as PDF");
-  expect(second).toHaveAccessibleName("Delete note");
+  expect(first).toHaveAccessibleName("Focus mode");
+  expect(second).toHaveAccessibleName("Download note as PDF");
+  expect(third).toHaveAccessibleName("Delete note");
   expect(wrapped).toBe(first);
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();

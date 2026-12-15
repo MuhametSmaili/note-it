@@ -1,6 +1,8 @@
 import type { Middleware } from "@floating-ui/dom";
 import { flip, shift, size } from "@floating-ui/dom";
+import type { Editor } from "@tiptap/core";
 import { Extension } from "@tiptap/core";
+import { PluginKey } from "@tiptap/pm/state";
 import { ReactRenderer } from "@tiptap/react";
 import type { SuggestionKeyDownProps, SuggestionProps } from "@tiptap/suggestion";
 import Suggestion, { exitSuggestion } from "@tiptap/suggestion";
@@ -12,6 +14,7 @@ import { SlashMenu } from "./slash-menu";
 type MenuSuggestion = SuggestionProps<SlashCommand, SlashCommand>;
 
 const spaceVariable = "--slash-menu-space";
+const slashMenuKey = new PluginKey<{ active: boolean }>("slashCommands");
 
 const measureFullHeight: Middleware = {
   name: "measureFullHeight",
@@ -61,7 +64,7 @@ const renderSlashMenu = () => {
         onChoose: command,
       };
       menu = new ReactRenderer(SlashMenu, { editor, props, className: "fixed top-0 left-0 z-20" });
-      const closeOnClick = () => exitSuggestion(editor.view);
+      const closeOnClick = () => exitSuggestion(editor.view, slashMenuKey);
       editor.view.dom.addEventListener("mousedown", closeOnClick);
       const unmountMenu = mount(menu.element);
       unmount = () => {
@@ -86,12 +89,15 @@ const renderSlashMenu = () => {
   };
 };
 
+export const isSlashMenuOpen = (editor: Editor) => slashMenuKey.getState(editor.state)?.active === true;
+
 export const SlashCommands = Extension.create({
   name: "slashCommands",
   addProseMirrorPlugins() {
     return [
       Suggestion<SlashCommand, SlashCommand>({
         editor: this.editor,
+        pluginKey: slashMenuKey,
         char: "/",
         decorationContent: "Type to search",
         flip: false,

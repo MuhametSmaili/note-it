@@ -1,23 +1,19 @@
 import React from "react";
 
-enum Actions {
-  TAB_HANDLER = "TAB_HANDLER",
-}
-
 type Dispatch = (action: Action) => void;
-type State = { activeTab: number };
+type State = { activeTab: number; focusMode: boolean };
 type ActiveTabProviderProps = { children: React.ReactNode };
-interface Action {
-  type: keyof typeof Actions;
-  payload: number;
-}
+type Action = { type: "TAB_HANDLER"; payload: number } | { type: "FOCUS_MODE"; payload: boolean };
 
 const ActiveTabStateContext = React.createContext<{ state: State; dispatch: Dispatch } | undefined>(undefined);
 
-function activeTabProvider(_state: State, action: Action) {
+export function activeTabProvider(state: State, action: Action): State {
   switch (action.type) {
     case "TAB_HANDLER": {
-      return { activeTab: action.payload };
+      return { activeTab: action.payload, focusMode: false };
+    }
+    case "FOCUS_MODE": {
+      return { ...state, focusMode: action.payload };
     }
     default: {
       throw new Error("Unhandled tab action.");
@@ -26,7 +22,7 @@ function activeTabProvider(_state: State, action: Action) {
 }
 
 const ActiveTabProvider = ({ children }: ActiveTabProviderProps) => {
-  const [state, dispatch] = React.useReducer(activeTabProvider, { activeTab: 0 });
+  const [state, dispatch] = React.useReducer(activeTabProvider, { activeTab: 0, focusMode: false });
   const value = { state, dispatch };
   return <ActiveTabStateContext.Provider value={value}>{children}</ActiveTabStateContext.Provider>;
 };

@@ -1,5 +1,9 @@
 import type { Page } from "@playwright/test";
 
+export const shortcuts = {
+  focusMode: "ControlOrMeta+Shift+KeyF",
+};
+
 export async function openEditor(page: Page, extensionUrl: string, lines = 0) {
   await page.setViewportSize({ width: 800, height: 600 });
   await page.goto(`${extensionUrl}/popup.html`);

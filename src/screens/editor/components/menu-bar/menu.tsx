@@ -11,6 +11,7 @@ export type MenuItem = {
   disabled?: boolean;
   danger?: boolean;
   separator?: boolean;
+  shortcut?: string;
   className?: string;
 };
 
@@ -124,6 +125,11 @@ export const Menu = ({ label, title, items, align, className, children }: MenuPr
                 )}
               >
                 <span className={clsx("leading-tight", item.className)}>{item.label}</span>
+                {item.shortcut ? (
+                  <span aria-hidden="true" className="ml-auto tracking-wider text-light2">
+                    {item.shortcut}
+                  </span>
+                ) : null}
                 {item.checked && !item.radio ? (
                   <Check aria-hidden="true" className="ml-auto size-3 shrink-0 text-brand" />
                 ) : null}
