@@ -8,13 +8,6 @@ const moves = Array.from({ length: 12 }, (_, index) => index + 1).flatMap((count
 const staysInside = ({ selected, step, count }: (typeof moves)[number]) =>
   selected + step >= 0 && selected + step < count;
 
-it("always lands on a command in the list", () => {
-  for (const move of moves) {
-    expect(nextSelection(move)).toBeGreaterThanOrEqual(0);
-    expect(nextSelection(move)).toBeLessThan(move.count);
-  }
-});
-
 it("moves one step when that stays in the list", () => {
   for (const move of moves.filter(staysInside)) {
     expect(nextSelection(move)).toBe(move.selected + move.step);

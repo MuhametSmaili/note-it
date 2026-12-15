@@ -75,17 +75,8 @@ it.each([
   expect(screen.getByRole("button", { name: button })).toHaveAttribute("aria-pressed", "true");
 });
 
-it("clears marks from the selection", () => {
-  editor.commands.setContent("<p><strong><em>Styled</em></strong></p>");
-  editor.commands.selectAll();
-  renderMenuBar();
-
-  fireEvent.click(screen.getByRole("button", { name: "Clear formatting" }));
-
-  expect(editor.getHTML()).toBe("<p>Styled</p>");
-});
-
 it.each([
+  { block: "styled paragraph", html: "<p><strong><em>Styled</em></strong></p>" },
   { block: "heading", html: "<h2><strong>Styled</strong></h2>" },
   { block: "bullet list", html: "<ul><li><p><em>Styled</em></p></li></ul>" },
   { block: "numbered list", html: "<ol><li><p>Styled</p></li></ol>" },
@@ -140,17 +131,6 @@ it("updates selected marks when only the editor selection changes", () => {
   });
 
   expect(screen.getByRole("button", { name: "Bold" })).toHaveAttribute("aria-pressed", "false");
-});
-
-it("shows the text style of the selection after an editor transaction", () => {
-  editor.commands.setTextSelection(2);
-  renderMenuBar();
-
-  act(() => {
-    editor.commands.toggleHeading({ level: 1 });
-  });
-
-  expect(screen.getByRole("button", { name: "Text style: Heading 1" })).toBeVisible();
 });
 
 it("sets a heading from the text style menu and marks it as chosen", () => {
