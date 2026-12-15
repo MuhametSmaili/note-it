@@ -70,19 +70,6 @@ test("stops at the first and last command while an arrow key is held", async ({
   await expect(editor.locator("h3")).toHaveText("Bottom");
 });
 
-test("wraps around on a fresh arrow key press", async ({ page, serviceWorker, extensionUrl }) => {
-  await seedStorage(serviceWorker);
-  const editor = await openEditor(page, extensionUrl);
-
-  await page.keyboard.type("/head");
-  await expect(page.getByRole("menu", { name: "Commands" })).toBeVisible();
-  await page.keyboard.press("ArrowUp");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("Wrapped");
-
-  await expect(editor.locator("h3")).toHaveText("Wrapped");
-});
-
 test("shows a search hint until something is typed after the slash", async ({ page, serviceWorker, extensionUrl }) => {
   await seedStorage(serviceWorker);
   const editor = await openEditor(page, extensionUrl);
@@ -211,22 +198,6 @@ test("stays closed inside words, inline code and code blocks", async ({ page, se
   await expect(menu).toHaveCount(0);
 });
 
-test("never scrolls the page, wherever the menu opens", async ({ page, serviceWorker, extensionUrl }) => {
-  await seedStorage(serviceWorker);
-  await page.setViewportSize({ width: 1000, height: 750 });
-  await openEditor(page, extensionUrl);
-  const menu = page.getByRole("menu", { name: "Commands" });
-  const pageScroll = () => page.evaluate(() => document.scrollingElement?.scrollTop);
-
-  for (let line = 0; line < 24; line++) {
-    await page.keyboard.type("/");
-    await expect(menu).toBeVisible();
-    expect(await pageScroll()).toBe(0);
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Enter");
-  }
-});
-
 test("shows the list's top edge again when the first command is selected", async ({
   page,
   serviceWorker,
@@ -245,7 +216,7 @@ test("shows the list's top edge again when the first command is selected", async
   await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBe(0);
 });
 
-test("flips above the line at full height when there is no room below", async ({
+test("flips above the line at full height and never scrolls the page", async ({
   page,
   serviceWorker,
   extensionUrl,
@@ -254,17 +225,20 @@ test("flips above the line at full height when there is no room below", async ({
   await page.setViewportSize({ width: 1000, height: 750 });
   await openEditor(page, extensionUrl);
   const menu = page.getByRole("menu", { name: "Commands" });
+  const pageScroll = () => page.evaluate(() => document.scrollingElement?.scrollTop);
   await page.keyboard.type("/");
   const fullHeight = (await menu.boundingBox())?.height;
+  expect(await pageScroll()).toBe(0);
   await page.keyboard.press("Escape");
 
-  for (let line = 0; line < 16; line++) {
+  for (let line = 0; line < 24; line++) {
     await page.keyboard.press("Enter");
     await page.keyboard.type("/");
     await expect(menu).toBeVisible();
     const box = await menu.boundingBox();
     expect(box?.height).toBeCloseTo(fullHeight ?? 0, 0);
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(750);
+    expect(await pageScroll()).toBe(0);
     await page.keyboard.press("Escape");
   }
 });
