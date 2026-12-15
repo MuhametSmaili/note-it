@@ -11,8 +11,7 @@ import { ScreenshotArea, takeScreenshot } from "./menu-item/screenshot-area";
 import { useDownloadNote } from "./menu-item/use-download-note.hook";
 import type { ToolId } from "./toolbar-layout";
 import { toolGroups, useToolbarLayout } from "./toolbar-layout";
-import { focusModeShortcut } from "../focus-mode/use-focus-mode.hook";
-import { shortcutLabel } from "../../utils/shortcut";
+import { focusModeShortcut, shortcutLabel } from "../../utils/shortcut";
 
 import Bold from "@icons/bold.svg";
 import BulletPoints from "@icons/bullet-points-dots.svg";

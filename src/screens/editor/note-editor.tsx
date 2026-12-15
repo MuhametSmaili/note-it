@@ -86,7 +86,7 @@ function DraftEditor({ draft, autofocus, onDeleted }: DraftEditorProps) {
     });
   };
 
-  const setFocusMode = useFocusMode(editor);
+  const setFocusMode = useFocusMode(editor, !confirmingDelete);
 
   const isEmpty = useEditorState({ editor, selector: ({ editor: current }) => current?.isEmpty ?? true });
 

@@ -1,30 +1,18 @@
 import { useEffect, useState } from "react";
 import clsx from "clsx";
-
-const restingTime = 2000;
+import { useKeyDown } from "../../hooks/use-key-down.hook";
 
 export const ExitFocusButton = ({ onExit }: { onExit: () => void }) => {
   const [hidden, setHidden] = useState(false);
 
+  useKeyDown((event) => {
+    if (!event.ctrlKey && !event.metaKey && !event.altKey) setHidden(true);
+  });
+
   useEffect(() => {
-    let timer = window.setTimeout(() => setHidden(true), restingTime);
-    const handleMouseMove = () => {
-      setHidden(false);
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => setHidden(true), restingTime);
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      window.clearTimeout(timer);
-      setHidden(true);
-    };
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("keydown", handleKeyDown);
-    };
+    const show = () => setHidden(false);
+    window.addEventListener("mousemove", show);
+    return () => window.removeEventListener("mousemove", show);
   }, []);
 
   return (

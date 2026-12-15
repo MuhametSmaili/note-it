@@ -72,6 +72,19 @@ test("hides the exit button while typing and shows it again when the mouse moves
   await expect(exit).not.toHaveCSS("opacity", "0");
 });
 
+test("ignores the shortcut while the delete confirmation is open", async ({ page, serviceWorker, extensionUrl }) => {
+  await seedStorage(serviceWorker);
+  await openEditor(page, extensionUrl);
+  await page.keyboard.type("Keep me");
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Delete note", exact: true }).click();
+
+  await page.keyboard.press(shortcuts.focusMode);
+
+  await expect(page.getByRole("button", { name: "Yes", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+});
+
 test("Esc closes an open slash menu and stays in focus mode", async ({ page, serviceWorker, extensionUrl }) => {
   await seedStorage(serviceWorker);
   await openEditor(page, extensionUrl);

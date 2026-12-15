@@ -2,6 +2,8 @@ export const onMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
 
 export type Shortcut = { readonly letter: string; readonly shift?: boolean; readonly alt?: boolean };
 
+export const focusModeShortcut: Shortcut = { letter: "F", shift: true };
+
 export const shortcutLabel = ({ letter, shift = false, alt = false }: Shortcut) =>
   onMac
     ? `${alt ? "⌥" : ""}${shift ? "⇧" : ""}⌘${letter}`

@@ -3,12 +3,10 @@ import type { Editor } from "@tiptap/react";
 import { useTab } from "@app/providers/active-tab.provider";
 import { useKeyDown } from "../../hooks/use-key-down.hook";
 import { useShortcut } from "../../hooks/use-shortcut.hook";
-import type { Shortcut } from "../../utils/shortcut";
+import { focusModeShortcut } from "../../utils/shortcut";
 import { isSlashMenuOpen } from "../slash-command/slash-command";
 
-export const focusModeShortcut: Shortcut = { letter: "F", shift: true };
-
-export function useFocusMode(editor: Editor | null) {
+export function useFocusMode(editor: Editor | null, shortcutEnabled: boolean) {
   const {
     dispatch,
     state: { focusMode },
@@ -19,7 +17,7 @@ export function useFocusMode(editor: Editor | null) {
     editor?.chain().focus().scrollIntoView().run();
   };
 
-  useShortcut(focusModeShortcut, () => setFocusMode(!focusMode));
+  useShortcut(focusModeShortcut, () => setFocusMode(!focusMode), shortcutEnabled);
   useKeyDown((event) => {
     if (!focusMode || event.key !== "Escape" || event.isComposing) return;
     if (!(editor && isSlashMenuOpen(editor))) setFocusMode(false);
