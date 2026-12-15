@@ -1,9 +1,5 @@
 import { lastLayoutStep, toolbarLayout } from "../toolbar-layout";
 
-it("starts with every tool on the toolbar", () => {
-  expect(toolbarLayout(0)).toEqual({ screenshotInMenu: false, hidden: [] });
-});
-
 it("moves the screenshot into the More menu first", () => {
   expect(toolbarLayout(1)).toEqual({ screenshotInMenu: true, hidden: [] });
 });

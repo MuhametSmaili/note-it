@@ -227,6 +227,7 @@ test("flips above the line at full height and never scrolls the page", async ({
   const menu = page.getByRole("menu", { name: "Commands" });
   const pageScroll = () => page.evaluate(() => document.scrollingElement?.scrollTop);
   await page.keyboard.type("/");
+  await expect(menu).toBeVisible();
   const fullHeight = (await menu.boundingBox())?.height;
   expect(await pageScroll()).toBe(0);
   await page.keyboard.press("Escape");
