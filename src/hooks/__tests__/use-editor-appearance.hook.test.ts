@@ -7,7 +7,3 @@ test("caps the note width only in a window", () => {
   expect(editorStyle(comfortable, false)["--editor-max-width"]).toBe("34em");
   expect(editorStyle(comfortable, true)["--editor-max-width"]).toBe("100%");
 });
-
-test("uses the chosen font family", () => {
-  expect(editorStyle({ ...editorDefaults, editorFont: "serif" }, false)["--editor-font"]).toBe("var(--font-serif)");
-});

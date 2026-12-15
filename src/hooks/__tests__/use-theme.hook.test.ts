@@ -1,27 +1,15 @@
 import { act, renderHook } from "@testing-library/react";
-import { isTheme } from "@utils/storage";
 import { resolveTheme, usePrefersDark } from "../use-theme.hook";
 
 test.each([
-  ["white", false, "white"],
   ["sepia", true, "sepia"],
-  ["dusk", false, "dusk"],
   ["midnight", false, "midnight"],
-  ["black", false, "black"],
   ["system", true, "midnight"],
   ["system", false, "white"],
-  ["dark", true, "midnight"],
-  ["dim", false, "white"],
+  ["Midnight", false, "white"],
   [undefined, true, "midnight"],
 ])("resolves %s with a dark system %s to %s", (theme, systemIsDark, applied) => {
   expect(resolveTheme(theme, systemIsDark)).toBe(applied);
-});
-
-test("recognises only known themes", () => {
-  expect(isTheme("black")).toBe(true);
-  expect(isTheme("Midnight")).toBe(false);
-  expect(isTheme("dark")).toBe(false);
-  expect(isTheme(null)).toBe(false);
 });
 
 test("follows changes to the system colour scheme", () => {

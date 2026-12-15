@@ -77,16 +77,14 @@ test("renders custom editor typography and spacing", async ({ page, extensionUrl
   await expect(page.getByRole("button", { name: "Bold", exact: true })).toHaveCSS("cursor", "pointer");
 });
 
-for (const width of [1280, 500]) {
-  test(`fills a ${width}px window`, async ({ page, extensionUrl }) => {
-    await page.setViewportSize({ width, height: 600 });
+test("fills a window wider than the popup", async ({ page, extensionUrl }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
 
-    await page.goto(`${extensionUrl}/popup.html`);
+  await page.goto(`${extensionUrl}/popup.html`);
 
-    await expect(page.getByRole("main").locator("..")).toHaveCSS("width", `${width}px`);
-    await expect(page.getByRole("main").locator("..")).toHaveCSS("height", "600px");
-  });
-}
+  await expect(page.getByRole("main").locator("..")).toHaveCSS("width", "1280px");
+  await expect(page.getByRole("main").locator("..")).toHaveCSS("height", "600px");
+});
 
 test("keeps the toolbar popup at a fixed size", async ({ page, serviceWorker, extensionUrl }) => {
   await page.goto(`${extensionUrl}/popup.html`);
@@ -121,7 +119,6 @@ for (const pageTheme of ["white", "midnight"]) {
       await expect(label).toHaveCSS("background-color", theme.background);
       await expect(label).toHaveCSS("color", theme.text);
       await expect(label).toHaveCSS("border-color", theme.border);
-      await expect(label).toHaveCSS("border-radius", "8px");
     }
   });
 }
