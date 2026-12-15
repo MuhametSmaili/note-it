@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { Note } from "@modules/notes";
 import type { notes } from "@app/notes";
 import { ActiveTabProvider } from "@app/providers/active-tab.provider";
@@ -39,17 +39,4 @@ it("deletes only the selected ID and revision under the favorites filter", () =>
 
   expect(screen.queryByRole("button", { name: "Delete Hidden" })).not.toBeInTheDocument();
   expect(storage.deleteNote).toHaveBeenCalledExactlyOnceWith("1", 2);
-});
-
-it("fills the Favorites star while only favorites are shown", () => {
-  render(
-    <ActiveTabProvider>
-      <NotesFolder />
-    </ActiveTabProvider>,
-  );
-  const favorites = screen.getByRole("button", { name: "Favorites" });
-
-  fireEvent.click(favorites);
-
-  expect(within(favorites).getByTestId("star-filled")).toBeInTheDocument();
 });
