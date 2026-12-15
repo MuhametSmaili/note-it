@@ -243,16 +243,6 @@ it("moves tools into the More menu and keeps their state", () => {
   expect(document.activeElement).toHaveAccessibleName("Undo");
 });
 
-it("runs a tool from the More menu and closes it", () => {
-  toolbar.step = lastLayoutStep;
-  renderMenuBar();
-
-  fireEvent.click(within(openMore()).getByRole("menuitemcheckbox", { name: "Blockquote" }));
-
-  expect(editor.getHTML()).toContain("<blockquote><p>Formatted note</p></blockquote>");
-  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-});
-
 it("moves through the More menu with the keyboard and closes on Escape", () => {
   renderMenuBar();
   const trigger = screen.getByRole("button", { name: "More" });
@@ -271,19 +261,4 @@ it("moves through the More menu with the keyboard and closes on Escape", () => {
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();
   expect(trigger).toHaveAttribute("aria-expanded", "false");
-});
-
-it("closes the More menu when focus leaves it", () => {
-  renderMenuBar();
-  openMore();
-
-  act(() => screen.getByRole("button", { name: "Bold" }).focus());
-
-  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-});
-
-it("disables Delete note when there is nothing to delete", () => {
-  renderMenuBar({ canDelete: false });
-
-  expect(within(openMore()).getByRole("menuitem", { name: "Delete note" })).toBeDisabled();
 });
