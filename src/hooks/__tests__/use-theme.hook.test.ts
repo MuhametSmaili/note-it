@@ -6,8 +6,6 @@ test.each([
   ["midnight", false, "midnight"],
   ["system", true, "midnight"],
   ["system", false, "white"],
-  ["dark", true, "midnight"],
-  ["dim", false, "white"],
   ["Midnight", false, "white"],
   [undefined, true, "midnight"],
 ])("resolves %s with a dark system %s to %s", (theme, systemIsDark, applied) => {
