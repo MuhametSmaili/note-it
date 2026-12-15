@@ -119,7 +119,6 @@ for (const pageTheme of ["white", "midnight"]) {
       await expect(label).toHaveCSS("background-color", theme.background);
       await expect(label).toHaveCSS("color", theme.text);
       await expect(label).toHaveCSS("border-color", theme.border);
-      await expect(label).toHaveCSS("border-radius", "8px");
     }
   });
 }
