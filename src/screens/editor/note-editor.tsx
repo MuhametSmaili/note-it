@@ -89,8 +89,9 @@ function DraftEditor({ draft, autofocus, onDeleted }: DraftEditorProps) {
     });
   };
 
-  const setFocusMode = useFocusMode(editor, !confirmingDelete);
-  const typewriterMode = useTypewriterMode(editor);
+  const shortcutsEnabled = !confirmingDelete;
+  const setFocusMode = useFocusMode(editor, shortcutsEnabled);
+  const typewriterMode = useTypewriterMode(editor, shortcutsEnabled);
 
   const isEmpty = useEditorState({ editor, selector: ({ editor: current }) => current?.isEmpty ?? true });
 

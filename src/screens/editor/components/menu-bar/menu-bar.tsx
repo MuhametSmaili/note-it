@@ -12,8 +12,7 @@ import { useDownloadNote } from "./menu-item/use-download-note.hook";
 import type { ToolId } from "./toolbar-layout";
 import { toolGroups, useToolbarLayout } from "./toolbar-layout";
 import type { TypewriterMode } from "../typewriter-mode/use-typewriter-mode.hook";
-import { typewriterModeShortcut } from "../typewriter-mode/use-typewriter-mode.hook";
-import { focusModeShortcut, shortcutLabel } from "../../utils/shortcut";
+import { focusModeShortcut, shortcutLabel, typewriterModeShortcut } from "../../utils/shortcut";
 
 import Bold from "@icons/bold.svg";
 import BulletPoints from "@icons/bullet-points-dots.svg";

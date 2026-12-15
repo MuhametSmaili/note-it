@@ -111,3 +111,16 @@ test("keeps the line in the middle when focus mode starts and ends", async ({ pa
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
   await expect.poll(() => distanceFromMiddle(page)).toBeLessThanOrEqual(1);
 });
+
+test("ignores the shortcut while the delete confirmation is open", async ({ page, serviceWorker, extensionUrl }) => {
+  await seedStorage(serviceWorker);
+  await openEditor(page, extensionUrl);
+  await page.keyboard.type("Keep me");
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Delete note", exact: true }).click();
+
+  await page.keyboard.press(shortcuts.typewriterMode);
+
+  await expect(page.getByRole("button", { name: "Yes", exact: true })).toBeVisible();
+  await expect(page.locator(".note-editor")).not.toHaveAttribute("data-typewriter");
+});
