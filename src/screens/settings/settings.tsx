@@ -37,7 +37,7 @@ export function Settings() {
         <ul className="flex flex-wrap items-start gap-3">
           {themes.map((t) => (
             <li key={t.name} data-theme={t.name === "system" ? systemTheme : t.name}>
-              <ApperanceItem
+              <AppearanceItem
                 checked={chosen === t.name}
                 displayName={t.displayName}
                 name={t.name}
@@ -53,7 +53,7 @@ export function Settings() {
   );
 }
 
-type ApperanceItemProps = {
+type AppearanceItemProps = {
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   checked: boolean;
   name: string;
@@ -61,7 +61,7 @@ type ApperanceItemProps = {
   title?: string | undefined;
 };
 
-export function ApperanceItem({ onChange, checked, name, displayName, title }: ApperanceItemProps) {
+export function AppearanceItem({ onChange, checked, name, displayName, title }: AppearanceItemProps) {
   return (
     <label
       className="flex h-16 w-24 min-w-10 items-center justify-center rounded-sm border border-primary bg-primary text-primary"
