@@ -86,7 +86,7 @@ export const ScreenshotScreen: React.FC = () => {
   };
 
   return (
-    <div className="z-[99999] min-h-screen rounded-sm border-2 border-primary bg-primary p-2 shadow-lg">
+    <div className="min-h-screen rounded-sm border-2 border-primary bg-primary p-2 shadow-lg">
       <h3 className="text-xl font-bold">Image cropped</h3>
       <div className="flex flex-row content-between pt-1">
         <div className="mr-5 flex h-60 w-2/3 items-center justify-center overflow-hidden">
