@@ -1,7 +1,6 @@
 import type { FocusEvent, KeyboardEvent, ReactNode } from "react";
 import { Fragment, useRef, useState } from "react";
 import clsx from "clsx";
-import Check from "@icons/check.svg";
 
 export type MenuItem = {
   label: string;
@@ -97,7 +96,7 @@ export const Menu = ({ label, title, items, align, className, children }: MenuPr
           tabIndex={-1}
           onKeyDown={onListKeyDown}
           className={clsx(
-            "absolute top-full z-20 mt-1 flex w-max max-w-60 flex-col rounded-sm border border-primary bg-primary p-1 shadow-md",
+            "absolute top-full z-20 mt-1 flex w-max flex-col rounded-sm border border-primary bg-primary p-1 shadow-md",
             align === "right" ? "right-0" : "left-0",
           )}
         >
@@ -121,17 +120,14 @@ export const Menu = ({ label, title, items, align, className, children }: MenuPr
                 className={clsx(
                   "flex items-center gap-3 rounded-xs px-2 py-1.5 text-left text-md outline-hidden hover:bg-light focus-visible:bg-light disabled:cursor-not-allowed disabled:opacity-50",
                   item.danger && "text-danger",
-                  !item.danger && (item.radio && item.checked ? "text-brand" : "text-body"),
+                  !item.danger && (item.checked ? "text-brand" : "text-body"),
                 )}
               >
-                <span className={clsx("leading-tight", item.className)}>{item.label}</span>
+                <span className={clsx("leading-tight whitespace-nowrap", item.className)}>{item.label}</span>
                 {item.shortcut ? (
                   <span aria-hidden="true" className="ml-auto tracking-wider text-light2">
                     {item.shortcut}
                   </span>
-                ) : null}
-                {item.checked && !item.radio ? (
-                  <Check aria-hidden="true" className="ml-auto size-3 shrink-0 text-brand" />
                 ) : null}
               </button>
             </Fragment>

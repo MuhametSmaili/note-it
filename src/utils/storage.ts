@@ -13,6 +13,7 @@ export function isTheme(value: unknown): value is Theme {
 export type LocalSettings = Partial<EditorAppearance> & {
   theme: Theme;
   windowType?: "popup" | "window";
+  typewriterMode?: boolean;
 };
 
 export interface LocalStorage {

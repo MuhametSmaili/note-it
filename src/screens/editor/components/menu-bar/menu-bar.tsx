@@ -11,7 +11,8 @@ import { ScreenshotArea, takeScreenshot } from "./menu-item/screenshot-area";
 import { useDownloadNote } from "./menu-item/use-download-note.hook";
 import type { ToolId } from "./toolbar-layout";
 import { toolGroups, useToolbarLayout } from "./toolbar-layout";
-import { focusModeShortcut, shortcutLabel } from "../../utils/shortcut";
+import type { TypewriterMode } from "../typewriter-mode/use-typewriter-mode.hook";
+import { focusModeShortcut, shortcutLabel, typewriterModeShortcut } from "../../utils/shortcut";
 
 import Bold from "@icons/bold.svg";
 import BulletPoints from "@icons/bullet-points-dots.svg";
@@ -30,6 +31,7 @@ type MenuBarProps = {
   onSave: () => void;
   onDelete: () => void;
   onEnterFocusMode: () => void;
+  typewriterMode: TypewriterMode;
   canDelete: boolean;
 };
 
@@ -55,7 +57,7 @@ const ToolButton = ({ tool: { label, icon: Icon, run }, pressed }: { tool: Tool;
   </Button>
 );
 
-export const MenuBar = ({ editor, onSave, onDelete, onEnterFocusMode, canDelete }: MenuBarProps) => {
+export const MenuBar = ({ editor, onSave, onDelete, onEnterFocusMode, typewriterMode, canDelete }: MenuBarProps) => {
   const active = useEditorState({
     editor,
     selector: ({ editor: current }): Partial<Record<ToolId, boolean>> => ({
@@ -100,6 +102,12 @@ export const MenuBar = ({ editor, onSave, onDelete, onEnterFocusMode, canDelete 
       onSelect: onEnterFocusMode,
       shortcut: shortcutLabel(focusModeShortcut),
       separator: hiddenTools.length > 0 || layout.screenshotInMenu,
+    },
+    {
+      label: "Typewriter mode",
+      onSelect: typewriterMode.toggle,
+      checked: typewriterMode.on,
+      shortcut: shortcutLabel(typewriterModeShortcut),
     },
     { label: "Download note as PDF", onSelect: pdf.download, disabled: pdf.isDownloading },
     { label: "Delete note", onSelect: onDelete, disabled: !canDelete, danger: true, separator: true },
