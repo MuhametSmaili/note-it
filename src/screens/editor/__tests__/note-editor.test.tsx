@@ -20,7 +20,7 @@ const storage = vi.hoisted(() => ({
   createNote: vi.fn<typeof notes.createNote>(),
   startDraft: vi.fn<typeof notes.startDraft>(),
   deleteNote: vi.fn<typeof notes.deleteNote>(),
-  dispatch: vi.fn<(action: { type: string; payload: number }) => void>(),
+  dispatch: vi.fn<(action: { type: string; payload: number | boolean }) => void>(),
 }));
 
 vi.mock("@app/notes", () => ({
@@ -35,7 +35,9 @@ vi.mock("@app/notes", () => ({
     deleteNote: storage.deleteNote,
   },
 }));
-vi.mock("@app/providers/active-tab.provider", () => ({ useTab: () => ({ dispatch: storage.dispatch }) }));
+vi.mock("@app/providers/active-tab.provider", () => ({
+  useTab: () => ({ dispatch: storage.dispatch, state: { activeTab: 0, focusMode: false } }),
+}));
 vi.mock("@hooks/use-editor-appearance.hook", () => ({ useEditorStyle: () => ({}) }));
 vi.mock("../components/menu-bar/menu-bar", () => ({
   MenuBar: ({

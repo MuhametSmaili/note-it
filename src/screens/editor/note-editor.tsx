@@ -7,6 +7,8 @@ import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { useEffect, useRef, useState } from "react";
 import { useTab } from "@app/providers/active-tab.provider";
 import { useEditorStyle } from "@hooks/use-editor-appearance.hook";
+import { ExitFocusButton } from "./components/focus-mode/exit-focus-button";
+import { useFocusMode } from "./components/focus-mode/use-focus-mode.hook";
 import { MenuBar } from "./components/menu-bar/menu-bar";
 import { SlashCommands } from "./components/slash-command/slash-command";
 import { paste } from "./utils/paste-handler";
@@ -25,7 +27,10 @@ function DraftEditor({ draft, autofocus, onDeleted }: DraftEditorProps) {
   const latestOperation = useRef(0);
   const [feedback, setFeedback] = useState<{ kind: "error" | "success"; message: string } | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const { dispatch } = useTab();
+  const {
+    dispatch,
+    state: { focusMode },
+  } = useTab();
   const editorStyle = useEditorStyle();
 
   const observe = (
@@ -52,6 +57,7 @@ function DraftEditor({ draft, autofocus, onDeleted }: DraftEditorProps) {
   };
   const persistDraft = (document: JSONContent) => observe(session.update(document));
 
+  const caretGap = focusMode ? 40 : 16;
   const editor = useEditor({
     extensions: [...createEditorExtensions(), SlashCommands],
     shouldRerenderOnTransaction: true,
@@ -61,8 +67,8 @@ function DraftEditor({ draft, autofocus, onDeleted }: DraftEditorProps) {
       handleDOMEvents: {
         paste,
       },
-      scrollMargin: 16,
-      scrollThreshold: 16,
+      scrollMargin: caretGap,
+      scrollThreshold: caretGap,
     },
     onUpdate: ({ editor: updatedEditor }) => persistDraft(updatedEditor.getJSON()),
   });
@@ -79,6 +85,8 @@ function DraftEditor({ draft, autofocus, onDeleted }: DraftEditorProps) {
       },
     });
   };
+
+  const setFocusMode = useFocusMode(editor, !confirmingDelete);
 
   const isEmpty = useEditorState({ editor, selector: ({ editor: current }) => current?.isEmpty ?? true });
 
@@ -116,11 +124,12 @@ function DraftEditor({ draft, autofocus, onDeleted }: DraftEditorProps) {
           }}
         />
       ) : null}
-      {editor && (
+      {editor && !focusMode && (
         <MenuBar
           editor={editor}
           onSave={save}
           onDelete={() => setConfirmingDelete(true)}
+          onEnterFocusMode={() => setFocusMode(true)}
           canDelete={draft.noteId !== null || !isEmpty}
         />
       )}
@@ -133,6 +142,7 @@ function DraftEditor({ draft, autofocus, onDeleted }: DraftEditorProps) {
       ) : null}
       {feedback?.kind === "success" ? <output>{feedback.message}</output> : null}
       <EditorContent editor={editor} className="note-editor text-body" style={editorStyle} />
+      {focusMode ? <ExitFocusButton onExit={() => setFocusMode(false)} /> : null}
     </div>
   );
 }

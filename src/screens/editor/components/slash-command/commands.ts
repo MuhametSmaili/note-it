@@ -1,5 +1,6 @@
 import type { ChainedCommands } from "@tiptap/react";
 import type { ComponentType, SVGProps } from "react";
+import { onMac } from "../../utils/shortcut";
 
 import Bold from "@icons/bold.svg";
 import BulletPoints from "@icons/bullet-points-dots.svg";
@@ -32,7 +33,7 @@ const unlessAlready =
 
 const heading = (level: 1 | 2 | 3) => unlessAlready("heading", (chain) => chain.setHeading({ level }), { level });
 
-const modifier = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl+";
+const modifier = onMac ? "⌘" : "Ctrl+";
 
 export const slashCommands: readonly SlashCommand[] = [
   {

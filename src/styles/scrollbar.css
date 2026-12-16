@@ -23,3 +23,11 @@ html,
 body {
   overflow: hidden;
 }
+
+[data-focus-mode] .note-editor .ProseMirror {
+  scrollbar-width: none;
+}
+
+[data-focus-mode] .note-editor .ProseMirror::-webkit-scrollbar {
+  display: none;
+}

@@ -19,6 +19,22 @@
   max-height: none;
 }
 
+[data-focus-mode] {
+  --focus-margin: clamp(32px, 5vw, 40px);
+}
+
+[data-focus-mode] main {
+  padding: var(--focus-margin);
+}
+
+[data-focus-mode] .note-editor {
+  margin: calc(var(--focus-margin) * -1);
+}
+
+[data-focus-mode] .note-editor .ProseMirror {
+  padding: var(--focus-margin) max(var(--focus-margin), calc((100% - var(--editor-max-width, 100%)) / 2));
+}
+
 .ProseMirror-focused {
   border: none;
   outline: none;
