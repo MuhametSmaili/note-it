@@ -55,7 +55,7 @@ export const Menu = ({ label, title, items, align, className, children }: MenuPr
     const position = enabled.indexOf(itemRefs.current.findIndex((item) => item === event.target));
     const next = {
       ArrowDown: enabled[(position + 1) % enabled.length],
-      ArrowUp: enabled.at(position - 1),
+      ArrowUp: position <= 0 ? enabled.at(-1) : enabled[position - 1],
       Home: enabled[0],
       End: enabled.at(-1),
     }[event.key];
