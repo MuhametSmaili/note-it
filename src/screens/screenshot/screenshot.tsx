@@ -95,7 +95,7 @@ export const ScreenshotScreen: React.FC = () => {
         <div className="flex w-1/3 flex-col pt-8">
           <SelectField
             options={tesseractLanguages}
-            onChange={(e) => setLanguage(e.target.value)}
+            onChange={setLanguage}
             className="font-bold"
             disabled={status?.type === "LOADING"}
           />

@@ -71,11 +71,7 @@ const Ocr = () => {
             }}
             icon={<PasteIcon />}
           />
-          <SelectField
-            disabled={status?.type === "LOADING"}
-            options={tesseractLanguages}
-            onChange={(e) => setLanguage(e.target.value)}
-          />
+          <SelectField disabled={status?.type === "LOADING"} options={tesseractLanguages} onChange={setLanguage} />
         </div>
         <Button
           variant="primary"
