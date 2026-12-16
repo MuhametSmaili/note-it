@@ -48,11 +48,6 @@
   margin-top: var(--editor-paragraph-spacing, 2px);
 }
 
-.ProseMirror.ProseMirror-focused {
-  border: none;
-  focus: none;
-}
-
 .ProseMirror pre code {
   display: block;
   width: 100%;
