@@ -42,7 +42,7 @@ export const ScreenshotScreen: React.FC = () => {
     if (!imageSrc) return;
     setStatus({ type: "LOADING" });
     const recognizedText = await imageToText(imageSrc, language);
-    writeClipboardText(recognizedText || "")
+    writeClipboardText(recognizedText)
       .then(() => setStatus({ type: "DONE", message: "✅ Text copied" }))
       .catch(() => setStatus({ type: "ERROR", message: "❌ There was an error try again" }));
 

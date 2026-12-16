@@ -30,7 +30,7 @@ const Ocr = () => {
     setStatus({ type: "LOADING" });
 
     const recognizedText = await imageToText(droppedImage, language);
-    writeClipboardText(recognizedText || "")
+    writeClipboardText(recognizedText)
       .then(() => setStatus({ type: "DONE", message: "✅ Text copied" }))
       .catch(() => setStatus({ type: "ERROR", message: "❌ There was an error try again" }));
 
@@ -44,7 +44,7 @@ const Ocr = () => {
       setStatus({ type: "LOADING" });
       const image = await readClipboardImage();
       const recognizedText = await imageToText(image, language);
-      await writeClipboardText(recognizedText || "");
+      await writeClipboardText(recognizedText);
       setStatus({ type: "DONE", message: "✅ Text copied" });
     } catch (error) {
       console.error(error);
