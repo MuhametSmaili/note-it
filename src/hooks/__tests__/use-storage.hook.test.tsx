@@ -144,6 +144,23 @@ it("propagates write failures and preserves the stored snapshot", async () => {
   expect(result.current[0]).toEqual(settings);
 });
 
+it("goes back to the last change that saved when two quick changes after it fail", async () => {
+  get.mockResolvedValue({ settings });
+  const { result } = renderHook(() => useStorage("settings"));
+  await waitFor(() => expect(result.current[0]).toEqual(settings));
+  await act(() => result.current[1]((current) => ({ ...current, editorFontSize: 17 })));
+  set.mockRejectedValue(new Error("Storage quota exceeded"));
+
+  await act(async () => {
+    await Promise.allSettled([
+      result.current[1]((current) => ({ ...current, editorFont: "serif" })),
+      result.current[1]((current) => ({ ...current, lineSpacing: 2 })),
+    ]);
+  });
+
+  expect(result.current[0]).toEqual({ ...settings, editorFontSize: 17 });
+});
+
 it("reports initial read failures without an unhandled rejection", async () => {
   const failure = new Error("Storage unavailable");
   get.mockRejectedValue(failure);
