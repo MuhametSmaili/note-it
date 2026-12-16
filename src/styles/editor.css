@@ -53,11 +53,15 @@
   focus: none;
 }
 
-.ProseMirror code {
+.ProseMirror pre code {
   display: block;
   width: 100%;
   padding: 1rem;
-  @apply rounded-sm bg-acent text-light;
+  @apply rounded-sm bg-acent text-code;
+}
+
+.ProseMirror :not(pre) > code {
+  @apply rounded-xs bg-light box-decoration-clone px-1;
 }
 
 .ProseMirror img {
