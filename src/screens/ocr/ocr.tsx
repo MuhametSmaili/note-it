@@ -3,6 +3,7 @@ import { useStorage } from "@hooks/use-storage.hook";
 import PasteIcon from "@icons/paste-from-clipboard.svg";
 import { imageToText } from "@utils/image";
 import { tesseractLanguages } from "@utils/tesseract-language";
+import clsx from "clsx";
 import { useCallback, useState } from "react";
 import { ImageDropzone } from "./components/image-dropzone";
 import { readClipboardImage, writeClipboardText } from "@platform/clipboard";
@@ -89,7 +90,11 @@ const Ocr = () => {
         />
       </div>
       <div className="relative my-2 block w-full border-b border-primary" />
-      {status?.type !== "DONE" && <h2 className="text-center text-md font-bold text-red">{status?.message}</h2>}
+      {status?.message && (
+        <h2 className={clsx("text-center text-md font-bold", status.type === "ERROR" ? "text-danger" : "text-primary")}>
+          {status.message}
+        </h2>
+      )}
       {windowType && windowType === "popup" && (
         <h2 className="text-center text-md text-light2">
           Please use window type for local images, right-click on extension, and choose window

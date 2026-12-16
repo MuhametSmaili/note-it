@@ -3,6 +3,7 @@ import type { Screenshot } from "@utils/types/screenshot";
 import { blobToBase64, imageToBlob, imageToText } from "@utils/image";
 import { localStorage } from "@utils/storage";
 import { tesseractLanguages } from "@utils/tesseract-language";
+import clsx from "clsx";
 import React, { useEffect, useState } from "react";
 import { writeClipboardImage, writeClipboardText } from "@platform/clipboard";
 
@@ -130,7 +131,11 @@ export const ScreenshotScreen: React.FC = () => {
             disabled={status?.type === "LOADING"}
           />
           <div className="flex justify-center">{status?.type === "LOADING" && <Spinner />}</div>
-          {status?.type === "DONE" && <h2 className="text-md font-bold text-primary">{status.message}</h2>}
+          {status?.message && (
+            <h2 className={clsx("text-md font-bold", status.type === "ERROR" ? "text-danger" : "text-primary")}>
+              {status.message}
+            </h2>
+          )}
         </div>
       </div>
     </div>

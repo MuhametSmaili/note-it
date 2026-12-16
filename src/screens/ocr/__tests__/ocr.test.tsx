@@ -46,3 +46,12 @@ it("keeps the clipboard and reports an error when an uploaded image cannot be re
   expect(await screen.findByText("Cannot convert image")).toBeVisible();
   expect(clipboard.writeClipboardText).not.toHaveBeenCalled();
 });
+
+it("confirms that the text of a pasted image was copied", async () => {
+  render(<Ocr />);
+
+  fireEvent.click(screen.getByRole("button", { name: "Paste image from clipboard" }));
+
+  expect(await screen.findByText("✅ Text copied")).toBeVisible();
+  expect(clipboard.writeClipboardText).toHaveBeenCalledExactlyOnceWith("Recognized note");
+});
