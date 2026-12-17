@@ -59,6 +59,7 @@ export const storedRichNote = {
   ...richNote,
   id: String(richNote.id),
   revision: 0,
+  sortKey: 0,
   createdAt: null,
   updatedAt: null,
 } satisfies Note;

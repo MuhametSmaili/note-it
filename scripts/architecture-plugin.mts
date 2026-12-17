@@ -3,7 +3,7 @@ import path from "node:path";
 import type { Context, ESTree, Node, Plugin, Visitor } from "@oxlint/plugins";
 import { ResolverFactory } from "oxc-resolver";
 
-const publicEntries = new Set(["modules/notes/storage.ts", "modules/notes/background.ts"]);
+const publicEntries = new Set(["modules/notes/storage.ts"]);
 const screenEntries = new Set([
   "screens/collections/collections.tsx",
   "screens/editor/note-editor.tsx",
@@ -13,23 +13,16 @@ const screenEntries = new Set([
   "screens/screenshot/crop-area.tsx",
   "screens/screenshot/screenshot-frame.tsx",
 ]);
-const adapters = new Set([
-  "modules/notes/internal/web-extension.ts",
-  "modules/notes/internal/indexed-db-repository.ts",
-  "modules/database/internal/indexed-db.ts",
-]);
-const databaseFiles = new Set([
-  "modules/notes/internal/indexed-db-repository.ts",
-  "modules/notes/internal/database-schema.ts",
-  "modules/notes/internal/database-storage.ts",
-  "modules/notes/internal/database-migration.ts",
-]);
+/** Adapter files connect the domain to runtime capabilities. They are in `modules/<module>/adapters/<adapter>/`. */
+const adapterDirectory = (file: string) => /^modules\/[^/]+\/adapters\/[^/]+\//.exec(file)?.[0];
+const isAdapter = (file: string) =>
+  adapterDirectory(file) !== undefined || file === "modules/database/internal/indexed-db.ts";
+const isDatabaseFile = (file: string) => /^modules\/[^/]+\/adapters\/indexed-db\//.test(file);
 const compositionRoots = new Set([
   "modules/notes/index.ts",
-  "modules/notes/background.ts",
   "modules/notes/storage.ts",
   "modules/database/index.ts",
-  "app/notes.ts",
+  "app/services.ts",
   "app/storage/databases.ts",
   "background/background.ts",
 ]);
@@ -45,6 +38,9 @@ function importSpecifier(node: ESTree.Node) {
 }
 
 function packageViolation(source: string, domain: boolean, specifier: string) {
+  if (/^idb(\/|$)/.test(specifier) && owner(source) !== "database") {
+    return "Use the database module's public interface. Only the database module may use idb.";
+  }
   if ((domain || source.startsWith("platform/") || owner(source) === "database") && isReact(specifier)) {
     return "Domain and platform implementations must not depend on React.";
   }
@@ -65,16 +61,11 @@ function ownershipViolation(source: string, target: string) {
     return `Use the ${targetOwner} module's public entry point. Its implementation is private.`;
   }
   if (!isTest(source) && isTest(target)) return "Production code must not depend on test helpers.";
-  if (adapters.has(target) && !compositionRoots.has(source) && !isTest(source)) {
+  const sameAdapter = adapterDirectory(source) !== undefined && adapterDirectory(source) === adapterDirectory(target);
+  if (isAdapter(target) && !sameAdapter && !compositionRoots.has(source) && !isTest(source)) {
     return "Bind runtime adapters in the module composition entry point.";
   }
-  if (
-    databaseFiles.has(target) &&
-    !adapters.has(target) &&
-    !databaseFiles.has(source) &&
-    source !== "modules/notes/storage.ts" &&
-    !isTest(source)
-  ) {
+  if (isDatabaseFile(target) && !isDatabaseFile(source) && source !== "modules/notes/storage.ts" && !isTest(source)) {
     return "Database implementation files are private to the database adapter.";
   }
   return undefined;
@@ -95,9 +86,19 @@ function databaseViolation(source: string, target: string) {
   const usesStorage =
     owner(target) === "database" || target === "modules/notes/storage.ts" || target === "app/storage/databases.ts";
   if (!usesStorage) return undefined;
-  if (owner(source) === "database" || databaseFiles.has(source) || compositionRoots.has(source) || isTest(source))
+  if (owner(source) === "database" || isDatabaseFile(source) || compositionRoots.has(source) || isTest(source))
     return undefined;
   return "Use persistence interfaces in domain code and views. Database access belongs in adapters and composition.";
+}
+
+/** Only a view entry point can create the services. It gives them to the React tree. */
+const viewEntries = new Set(["popup/popup.tsx"]);
+
+function compositionViolation(source: string, target: string) {
+  if (target === "app/services.ts" && !viewEntries.has(source) && !isTest(source)) {
+    return "Get services through their providers. Only view entry points create them.";
+  }
+  return undefined;
 }
 
 function directionViolation(source: string, domain: boolean, target: string) {
@@ -153,6 +154,7 @@ function dependencies(context: Context): Visitor {
       ownershipViolation(source, target) ??
       screenViolation(source, target) ??
       databaseViolation(source, target) ??
+      compositionViolation(source, target) ??
       directionViolation(source, domain, target);
     if (violation) report(node, violation);
   };

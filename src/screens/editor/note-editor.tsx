@@ -1,61 +1,36 @@
 import { Button, ConfirmNoteDeletion } from "@components";
-import { notes } from "@app/notes";
-import type { Draft, NotesState } from "@modules/notes";
+import { useNotesService } from "@app/providers/notes.provider";
+import type { Note } from "@modules/notes";
 import { createEditorExtensions, hasNoteContent } from "@modules/rich-text";
-import type { Editor, JSONContent } from "@tiptap/react";
+import type { JSONContent } from "@tiptap/react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTab } from "@app/providers/active-tab.provider";
 import { useEditorStyle } from "@hooks/use-editor-appearance.hook";
 import { ExitFocusButton } from "./components/focus-mode/exit-focus-button";
 import { useFocusMode } from "./components/focus-mode/use-focus-mode.hook";
 import { MenuBar } from "./components/menu-bar/menu-bar";
 import { SlashCommands } from "./components/slash-command/slash-command";
+import { useNoteEditing } from "./hooks/use-note-editing.hook";
 import { paste } from "./utils/paste-handler";
 
-const titleOf = (editor: Editor) => editor.getText().trim().split("\n")[0] || "Image note";
+const emptyDocument: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
-type DraftEditorProps = {
-  readonly draft: Draft;
+type NoteEditorViewProps = {
+  /** The note to edit. `undefined` means a new note. The first edit creates it. */
+  readonly note: Note | undefined;
   readonly autofocus: boolean;
-  readonly onDeleted: (state: NotesState) => void;
+  readonly onDeleted: () => void;
 };
 
-function DraftEditor({ draft, autofocus, onDeleted }: DraftEditorProps) {
-  const [session] = useState(() => notes.edit(draft));
-  const [content] = useState(() => draft.noteContent);
-  const latestOperation = useRef(0);
-  const [feedback, setFeedback] = useState<{ kind: "error" | "success"; message: string } | null>(null);
+function NoteEditorView({ note, autofocus, onDeleted }: NoteEditorViewProps) {
+  const editing = useNoteEditing(note);
+  const [content] = useState(() => note?.noteContent ?? emptyDocument);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const {
-    dispatch,
     state: { focusMode },
   } = useTab();
   const editorStyle = useEditorStyle();
-
-  const observe = (
-    operation: Promise<unknown>,
-    message = "",
-    callbacks?: { onSuccess?: () => void; onFailure?: () => void },
-  ) => {
-    const request = ++latestOperation.current;
-    setFeedback(null);
-    operation.then(
-      () => {
-        if (request === latestOperation.current) setFeedback(message ? { kind: "success", message } : null);
-        callbacks?.onSuccess?.();
-      },
-      (error: unknown) => {
-        if (request === latestOperation.current)
-          setFeedback({
-            kind: "error",
-            message: error instanceof Error ? error.message : "Cannot save this content.",
-          });
-        callbacks?.onFailure?.();
-      },
-    );
-  };
-  const persistDraft = (document: JSONContent) => observe(session.update(document));
 
   const caretGap = focusMode ? 40 : 16;
   const editor = useEditor({
@@ -70,38 +45,19 @@ function DraftEditor({ draft, autofocus, onDeleted }: DraftEditorProps) {
       scrollMargin: caretGap,
       scrollThreshold: caretGap,
     },
-    onUpdate: ({ editor: updatedEditor }) => persistDraft(updatedEditor.getJSON()),
+    onUpdate: ({ editor: updatedEditor }) => editing.save(updatedEditor.getJSON()),
   });
-
-  const save = () => {
-    if (!editor || !editor.isEditable || !hasNoteContent(editor.getJSON())) return;
-    editor.setEditable(false, false);
-    observe(session.save(editor.getJSON(), titleOf(editor)), "Note saved", {
-      onSuccess: () => {
-        if (!editor.isDestroyed) dispatch({ type: "TAB_HANDLER", payload: 1 });
-      },
-      onFailure: () => {
-        if (!editor.isDestroyed) editor.setEditable(true, false);
-      },
-    });
-  };
 
   const setFocusMode = useFocusMode(editor, !confirmingDelete);
 
   const isEmpty = useEditorState({ editor, selector: ({ editor: current }) => current?.isEmpty ?? true });
 
-  const discard = async (document: JSONContent) => {
-    const target = await session.update(document);
-    if (draft.noteId === null || draft.baseRevision === null) return notes.startDraft(target);
-    const { draft: detached } = await notes.deleteNote(draft.noteId, draft.baseRevision);
-    return notes.startDraft({ id: target.id, revision: detached.revision });
-  };
-
   const deleteOpenNote = () => {
     setConfirmingDelete(false);
     if (!editor || !editor.isEditable) return;
     editor.setEditable(false, false);
-    observe(discard(editor.getJSON()).then(onDeleted), "", {
+    editing.remove(editor.getJSON(), {
+      onSuccess: onDeleted,
       onFailure: () => {
         if (!editor.isDestroyed) editor.setEditable(true, false);
       },
@@ -110,7 +66,7 @@ function DraftEditor({ draft, autofocus, onDeleted }: DraftEditorProps) {
 
   const saveCopy = () => {
     if (!editor || !hasNoteContent(editor.getJSON())) return;
-    observe(notes.createNote(editor.getJSON(), titleOf(editor)), "Saved a copy to Collections");
+    editing.saveCopy(editor.getJSON());
   };
 
   return (
@@ -127,55 +83,53 @@ function DraftEditor({ draft, autofocus, onDeleted }: DraftEditorProps) {
       {editor && !focusMode && (
         <MenuBar
           editor={editor}
-          onSave={save}
           onDelete={() => setConfirmingDelete(true)}
           onEnterFocusMode={() => setFocusMode(true)}
-          canDelete={draft.noteId !== null || !isEmpty}
+          canDelete={editing.noteId !== null || !isEmpty}
         />
       )}
-      {feedback?.kind === "error" ? (
+      {editing.feedback?.kind === "error" ? (
         <div role="alert">
-          {feedback.message}
-          <Button onClick={() => editor && persistDraft(editor.getJSON())}>Retry draft save</Button>
+          {editing.feedback.message}
+          <Button onClick={() => editor && editing.save(editor.getJSON())}>Retry save</Button>
           <Button onClick={saveCopy}>Save a copy</Button>
         </div>
       ) : null}
-      {feedback?.kind === "success" ? <output>{feedback.message}</output> : null}
+      {editing.feedback?.kind === "success" ? <output>{editing.feedback.message}</output> : null}
       <EditorContent editor={editor} className="note-editor text-body" style={editorStyle} />
       {focusMode ? <ExitFocusButton onExit={() => setFocusMode(false)} /> : null}
     </div>
   );
 }
 
+type Opened = { readonly note: Note | undefined; readonly generation: number };
+
 const NoteEditor = () => {
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [replaced, setReplaced] = useState(false);
+  const notes = useNotesService();
+  const [opened, setOpened] = useState<Opened | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
-    notes.read().then(
-      (state) => {
-        if (active) setDraft(state.draft);
+    notes.noteToOpen().then(
+      (note) => {
+        if (active) setOpened({ note, generation: 0 });
       },
       (error_: unknown) => {
-        if (active) setError(error_ instanceof Error ? error_.message : "Cannot load the draft.");
+        if (active) setError(error_ instanceof Error ? error_.message : "Cannot load notes.");
       },
     );
     return () => {
       active = false;
     };
-  }, []);
+  }, [notes]);
   if (error) return <div role="alert">{error}</div>;
-  if (!draft) return <output>Loading notes…</output>;
+  if (!opened) return <output>Loading notes…</output>;
   return (
-    <DraftEditor
-      key={draft.id}
-      draft={draft}
-      autofocus={replaced}
-      onDeleted={(state) => {
-        setReplaced(true);
-        setDraft(state.draft);
-      }}
+    <NoteEditorView
+      key={opened.note?.id ?? `new-${opened.generation}`}
+      note={opened.note}
+      autofocus={opened.generation > 0}
+      onDeleted={() => setOpened((current) => ({ note: undefined, generation: (current?.generation ?? 0) + 1 }))}
     />
   );
 };

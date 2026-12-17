@@ -1,62 +1,59 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render as renderView, screen, waitFor } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
-import type { NoteEditorSession, NotesSnapshot, NotesState } from "@modules/notes";
-import type { notes } from "@app/notes";
+import type { EditTarget, Note, NoteEditorSession, NotesService } from "@modules/notes";
+import { NotesProvider } from "@app/providers/notes.provider";
+import type { ReactNode } from "react";
 import { StrictMode } from "react";
-import { richNote } from "../../../../test/fixtures/rich-note";
+import { fakeNotesService } from "../../../../test/fixtures/notes-service";
 import NoteEditor from "../note-editor";
 
-const storage = vi.hoisted(() => ({
-  snapshot: {
-    state: {
-      revision: 0,
-      notes: [],
-      draft: { id: "draft-1", revision: 0, noteId: null, baseRevision: null, noteContent: "<p>Saved content</p>" },
-    },
-    error: null,
-  } satisfies NotesSnapshot as NotesSnapshot,
-  update: vi.fn<NoteEditorSession["update"]>(),
-  save: vi.fn<NoteEditorSession["save"]>(),
-  createNote: vi.fn<typeof notes.createNote>(),
-  startDraft: vi.fn<typeof notes.startDraft>(),
-  deleteNote: vi.fn<typeof notes.deleteNote>(),
-  dispatch: vi.fn<(action: { type: string; payload: number | boolean }) => void>(),
-}));
+const note = (overrides: Partial<Note> = {}): Note => ({
+  id: "note-1",
+  title: "Saved content",
+  isFavorite: false,
+  noteContent: "<p>Saved content</p>",
+  revision: 3,
+  sortKey: 0,
+  createdAt: null,
+  updatedAt: 10,
+  ...overrides,
+});
 
-vi.mock("@app/notes", () => ({
-  notes: {
-    read: async () => {
-      if (storage.snapshot.error) throw storage.snapshot.error;
-      return storage.snapshot.state;
-    },
-    edit: () => ({ update: storage.update, save: storage.save }),
-    createNote: storage.createNote,
-    startDraft: storage.startDraft,
-    deleteNote: storage.deleteNote,
+const storage = {
+  opened: undefined as Note | undefined,
+  readError: null as Error | null,
+  edit: vi.fn<(target: EditTarget) => void>(),
+  update: vi.fn<NoteEditorSession["update"]>(),
+  createNote: vi.fn<NotesService["createNote"]>(),
+  deleteNote: vi.fn<NotesService["deleteNote"]>(),
+  selectNote: vi.fn<NotesService["selectNote"]>(),
+};
+
+const fakeNotes = fakeNotesService({
+  noteToOpen: async () => {
+    if (storage.readError) throw storage.readError;
+    return storage.opened;
   },
-}));
+  edit: (target: EditTarget) => {
+    storage.edit(target);
+    return { update: storage.update };
+  },
+  createNote: (content) => storage.createNote(content),
+  deleteNote: (id, revision) => storage.deleteNote(id, revision),
+  selectNote: (id) => storage.selectNote(id),
+});
+
+const render = (ui: ReactNode) => renderView(<NotesProvider service={fakeNotes}>{ui}</NotesProvider>);
+
 vi.mock("@app/providers/active-tab.provider", () => ({
-  useTab: () => ({ dispatch: storage.dispatch, state: { activeTab: 0, focusMode: false } }),
+  useTab: () => ({ dispatch: vi.fn<() => void>(), state: { activeTab: 0, focusMode: false } }),
 }));
 vi.mock("@hooks/use-editor-appearance.hook", () => ({ useEditorStyle: () => ({}) }));
 vi.mock("../components/menu-bar/menu-bar", () => ({
-  MenuBar: ({
-    editor,
-    onSave,
-    onDelete,
-    canDelete,
-  }: {
-    editor: Editor;
-    onSave: () => void;
-    onDelete: () => void;
-    canDelete: boolean;
-  }) => (
+  MenuBar: ({ editor, onDelete, canDelete }: { editor: Editor; onDelete: () => void; canDelete: boolean }) => (
     <>
       <button type="button" onClick={() => editor.commands.insertContent("<p>Added content</p>")}>
         Insert content
-      </button>
-      <button type="button" onClick={onSave}>
-        Save note
       </button>
       <button type="button" onClick={onDelete} disabled={!canDelete}>
         Delete note
@@ -67,308 +64,208 @@ vi.mock("../components/menu-bar/menu-bar", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  storage.snapshot = {
-    state: {
-      revision: 0,
-      notes: [],
-      draft: { id: "draft-1", revision: 0, noteId: null, baseRevision: null, noteContent: "<p>Saved content</p>" },
-    },
-    error: null,
-  };
-  const saved = { schemaVersion: 1 as const, ...storage.snapshot.state };
-  if (!saved.draft || !saved.notes || saved.revision === undefined) throw new Error("Missing test state.");
-  storage.update.mockResolvedValue(saved.draft);
-  storage.save.mockResolvedValue({ ...saved, draft: saved.draft, notes: saved.notes, revision: saved.revision });
+  storage.opened = note();
+  storage.readError = null;
+  storage.update.mockResolvedValue({ noteId: "note-1", revision: 4 });
+  storage.selectNote.mockResolvedValue();
 });
 
-it("loads content under StrictMode without writing during render", async () => {
-  render(
-    <StrictMode>
-      <NoteEditor />
-    </StrictMode>,
-  );
-
-  expect(await screen.findByText("Saved content")).toBeVisible();
-  expect(storage.update).not.toHaveBeenCalled();
-  expect(storage.save).not.toHaveBeenCalled();
-});
-
-it("autosaves editor changes without showing pending or success messages", async () => {
-  const pending = Promise.withResolvers<Awaited<ReturnType<NoteEditorSession["update"]>>>();
-  storage.update.mockReturnValueOnce(pending.promise);
-  render(<NoteEditor />);
-  await screen.findByText("Saved content");
-  const state = storage.snapshot.state;
-  if (!state) throw new Error("Missing test state.");
-
-  fireEvent.click(screen.getByRole("button", { name: "Insert content" }));
-  const pendingStatus = screen.queryByRole("status");
-  await act(async () => pending.resolve(state.draft));
-
-  expect(storage.update).toHaveBeenCalledOnce();
-  expect(JSON.stringify(storage.update.mock.calls[0]?.[0])).toContain("Added content");
-  expect(pendingStatus).toBeNull();
-  expect(screen.queryByRole("status")).not.toBeInTheDocument();
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-});
-
-it("keeps content and stays in the editor when explicit save fails", async () => {
-  storage.save.mockRejectedValueOnce(new Error("Storage full"));
-  render(<NoteEditor />);
-  await screen.findByText("Saved content");
-
-  fireEvent.click(screen.getByRole("button", { name: "Save note" }));
-
-  expect(await screen.findByRole("alert")).toHaveTextContent("Storage full");
-  expect(screen.getByText("Saved content")).toBeVisible();
-  expect(storage.dispatch).not.toHaveBeenCalled();
-  expect(document.querySelector("[contenteditable]")).toHaveAttribute("contenteditable", "true");
-});
-
-it("saves rich JSON and changes tabs only after persistence succeeds", async () => {
-  const state = storage.snapshot.state;
-  if (!state) throw new Error("Missing test state.");
-  storage.snapshot = { state: { ...state, draft: { ...state.draft, noteContent: richNote.noteContent } }, error: null };
-  render(<NoteEditor />);
-  await screen.findByRole("heading", { name: richNote.title });
-
-  fireEvent.click(screen.getByRole("button", { name: "Save note" }));
-
-  await waitFor(() => expect(storage.dispatch).toHaveBeenCalledWith({ type: "TAB_HANDLER", payload: 1 }));
-  expect(storage.save).toHaveBeenCalledWith(expect.objectContaining({ type: "doc" }), richNote.title);
-  expect(JSON.stringify(storage.save.mock.calls[0]?.[0])).toContain("data:image/png;base64,");
-  expect(JSON.stringify(storage.save.mock.calls[0]?.[0])).toContain('"underline"');
-});
-
-it.each(["", "<p>   </p><p> </p>"])("does not save empty or whitespace-only content: %s", async (content) => {
-  const state = storage.snapshot.state;
-  if (!state) throw new Error("Missing test state.");
-  storage.snapshot = { state: { ...state, draft: { ...state.draft, noteContent: content } }, error: null };
-  render(<NoteEditor />);
-  await screen.findByRole("button", { name: "Save note" });
-
-  fireEvent.click(screen.getByRole("button", { name: "Save note" }));
-
-  expect(storage.save).not.toHaveBeenCalled();
-  expect(storage.dispatch).not.toHaveBeenCalled();
-});
-
-it("saves image-only content with a readable title", async () => {
-  const state = storage.snapshot.state;
-  if (!state) throw new Error("Missing test state.");
-  storage.snapshot = {
-    state: {
-      ...state,
-      draft: {
-        ...state.draft,
-        noteContent: { type: "doc", content: [{ type: "image", attrs: { src: "data:image/png;base64,AA==" } }] },
-      },
-    },
-    error: null,
-  };
-  render(<NoteEditor />);
-  await screen.findByRole("button", { name: "Save note" });
-
-  fireEvent.click(screen.getByRole("button", { name: "Save note" }));
-
-  await waitFor(() => expect(storage.save).toHaveBeenCalledWith(expect.any(Object), "Image note"));
-});
-
-it("keeps local editor content when another view replaces the shared draft", async () => {
-  const { rerender } = render(<NoteEditor />);
-  await screen.findByText("Saved content");
-  await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Insert content" }));
-  });
-  const state = storage.snapshot.state;
-  if (!state) throw new Error("Missing test state.");
-  storage.snapshot = {
-    state: { ...state, draft: { ...state.draft, id: "another-draft", noteContent: "<p>Other view</p>" } },
-    error: null,
-  };
-
-  rerender(<NoteEditor />);
-
-  expect(screen.getByText("Added content")).toBeVisible();
-  expect(screen.queryByText("Other view")).not.toBeInTheDocument();
-});
-
-it("shows migration errors without mounting an editable empty document", async () => {
-  storage.snapshot = { state: null, error: new Error("Unsupported schema version") };
-
-  render(<NoteEditor />);
-
-  expect(await screen.findByRole("alert")).toHaveTextContent("Unsupported schema version");
-  expect(document.querySelector("[contenteditable]")).toBeNull();
-});
-
-it("ignores an older failure while the latest edit is pending and after it succeeds", async () => {
-  const older = Promise.withResolvers<Awaited<ReturnType<NoteEditorSession["update"]>>>();
-  const newer = Promise.withResolvers<Awaited<ReturnType<NoteEditorSession["update"]>>>();
-  storage.update.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
-  render(<NoteEditor />);
-  await screen.findByText("Saved content");
-  const state = storage.snapshot.state;
-  if (!state) throw new Error("Missing test state.");
-
-  fireEvent.click(screen.getByRole("button", { name: "Insert content" }));
-  fireEvent.click(screen.getByRole("button", { name: "Insert content" }));
-  await act(async () => {
-    older.reject(new Error("Old failure"));
-  });
-  const pendingError = screen.queryByRole("alert")?.textContent;
-  await act(async () => newer.resolve(state.draft));
-
-  expect(pendingError).toBeUndefined();
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-});
-
-it("keeps the latest failure visible when an older operation succeeds late", async () => {
-  const older = Promise.withResolvers<Awaited<ReturnType<NoteEditorSession["update"]>>>();
-  storage.update.mockReturnValueOnce(older.promise).mockRejectedValueOnce(new Error("Latest failure"));
-  render(<NoteEditor />);
-  await screen.findByText("Saved content");
-  const state = storage.snapshot.state;
-  if (!state) throw new Error("Missing test state.");
-
-  fireEvent.click(screen.getByRole("button", { name: "Insert content" }));
-  fireEvent.click(screen.getByRole("button", { name: "Insert content" }));
-  await screen.findByRole("alert");
-  await act(async () => {
-    older.resolve(state.draft);
-  });
-
-  expect(screen.getByRole("alert")).toHaveTextContent("Latest failure");
-});
-
-it("keeps legacy HTML formatting, links, and embedded images when saving through the editor", async () => {
-  const state = storage.snapshot.state;
-  if (!state) throw new Error("Missing test state.");
-  const html =
-    '<p><strong>Legacy bold</strong><a href="https://example.com/">source</a></p><img src="data:image/png;base64,AA==" alt="Legacy image">';
-  storage.snapshot = {
-    state: { ...state, draft: { ...state.draft, noteContent: html } },
-    error: null,
-  };
-  render(<NoteEditor />);
-  await screen.findByRole("img", { name: "Legacy image" });
-
-  fireEvent.click(screen.getByRole("button", { name: "Save note" }));
-
-  await waitFor(() => expect(storage.save).toHaveBeenCalledOnce());
-  const saved = JSON.stringify(storage.save.mock.calls[0]?.[0]);
-  expect(saved).toContain('"bold"');
-  expect(saved).toContain("https://example.com/");
-  expect(saved).toContain("data:image/png;base64,AA==");
-  expect(storage.snapshot.state?.draft.noteContent).toBe(html);
-});
-
-const emptyDraft = {
-  id: "draft-2",
-  revision: 0,
-  noteId: null,
-  baseRevision: null,
-  noteContent: { type: "doc", content: [{ type: "paragraph" }] },
-};
-
-const withDraft = (draft: Partial<NotesState["draft"]>) => {
-  const state = storage.snapshot.state;
-  if (!state) throw new Error("Missing test state.");
-  storage.snapshot = { state: { ...state, draft: { ...state.draft, ...draft } }, error: null };
-  return { ...state, draft: { ...state.draft, ...draft } };
-};
+const insertContent = () => fireEvent.click(screen.getByRole("button", { name: "Insert content" }));
 
 const confirmDelete = async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Delete note" }));
   fireEvent.click(screen.getByRole("button", { name: "Yes" }));
 };
 
-it("discards an unsaved draft and leaves an empty editor", async () => {
-  const state = withDraft({ revision: 4 });
-  storage.update.mockResolvedValue({ id: "draft-1", revision: 5 });
-  storage.startDraft.mockResolvedValue({ ...state, draft: emptyDraft });
-  render(<NoteEditor />);
-  await screen.findByText("Saved content");
+describe("opening", () => {
+  it("opens the chosen note under StrictMode without writing during render", async () => {
+    render(
+      <StrictMode>
+        <NoteEditor />
+      </StrictMode>,
+    );
 
-  await confirmDelete();
-
-  await waitFor(() => expect(screen.queryByText("Saved content")).not.toBeInTheDocument());
-  expect(storage.startDraft).toHaveBeenCalledExactlyOnceWith({ id: "draft-1", revision: 5 });
-  expect(storage.deleteNote).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "Delete note" })).toBeDisabled();
-  await waitFor(() => expect(document.querySelector("[contenteditable]")).toHaveFocus());
-});
-
-it("deletes the open saved note, then starts an empty draft", async () => {
-  const state = withDraft({ noteId: "note-1", baseRevision: 3 });
-  storage.update.mockResolvedValue({ id: "draft-1", revision: 1 });
-  storage.deleteNote.mockResolvedValue({
-    ...state,
-    draft: { ...state.draft, revision: 2, noteId: null, baseRevision: null },
+    expect(await screen.findByText("Saved content")).toBeVisible();
+    expect(storage.edit).toHaveBeenCalledWith({ noteId: "note-1", revision: 3 });
+    expect(storage.update).not.toHaveBeenCalled();
+    expect(storage.selectNote).not.toHaveBeenCalled();
   });
-  storage.startDraft.mockResolvedValue({ ...state, draft: emptyDraft });
-  render(<NoteEditor />);
-  await screen.findByText("Saved content");
 
-  await confirmDelete();
+  it("opens an empty editor for a new note when asked", async () => {
+    storage.opened = undefined;
 
-  await waitFor(() => expect(screen.queryByText("Saved content")).not.toBeInTheDocument());
-  expect(storage.deleteNote).toHaveBeenCalledExactlyOnceWith("note-1", 3);
-  expect(storage.startDraft).toHaveBeenCalledExactlyOnceWith({ id: "draft-1", revision: 2 });
-  expect(storage.deleteNote.mock.invocationCallOrder[0]).toBeLessThan(
-    storage.startDraft.mock.invocationCallOrder[0] ?? 0,
-  );
+    render(<NoteEditor />);
+
+    expect(await screen.findByRole("button", { name: "Delete note" })).toBeDisabled();
+    expect(screen.queryByText("Saved content")).not.toBeInTheDocument();
+    expect(storage.edit).toHaveBeenCalledWith({ noteId: null, revision: 0 });
+  });
+
+  it("shows loading errors without mounting an editable document", async () => {
+    storage.readError = new Error("This note data version is not supported.");
+
+    render(<NoteEditor />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("version is not supported");
+    expect(document.querySelector("[contenteditable]")).toBeNull();
+  });
 });
 
-it("keeps the note when deletion is declined", async () => {
-  render(<NoteEditor />);
+describe("autosave", () => {
+  it("saves each change without pending or success messages", async () => {
+    const pending = Promise.withResolvers<EditTarget>();
+    storage.update.mockReturnValueOnce(pending.promise);
+    render(<NoteEditor />);
+    await screen.findByText("Saved content");
 
-  fireEvent.click(await screen.findByRole("button", { name: "Delete note" }));
-  fireEvent.click(screen.getByRole("button", { name: "No" }));
+    insertContent();
+    const pendingStatus = screen.queryByRole("status");
+    await act(async () => pending.resolve({ noteId: "note-1", revision: 4 }));
 
-  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-  expect(screen.getByText("Saved content")).toBeVisible();
-  expect(storage.startDraft).not.toHaveBeenCalled();
-  expect(storage.deleteNote).not.toHaveBeenCalled();
+    expect(storage.update).toHaveBeenCalledOnce();
+    expect(JSON.stringify(storage.update.mock.calls[0]?.[0])).toContain("Added content");
+    expect(pendingStatus).toBeNull();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("can delete a new note once the first edit creates it", async () => {
+    storage.opened = undefined;
+    storage.update.mockResolvedValue({ noteId: "created", revision: 0 });
+    render(<NoteEditor />);
+    await screen.findByRole("button", { name: "Delete note" });
+
+    insertContent();
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Delete note" })).toBeEnabled());
+  });
+
+  it("keeps legacy HTML formatting, links and embedded images in the first saved document", async () => {
+    const html =
+      '<p><strong>Legacy bold</strong><a href="https://example.com/">source</a></p><img src="data:image/png;base64,AA==" alt="Legacy image">';
+    storage.opened = note({ noteContent: html });
+    render(<NoteEditor />);
+    await screen.findByRole("img", { name: "Legacy image" });
+
+    insertContent();
+
+    await waitFor(() => expect(storage.update).toHaveBeenCalledOnce());
+    const saved = JSON.stringify(storage.update.mock.calls[0]?.[0]);
+    expect(saved).toContain('"bold"');
+    expect(saved).toContain("https://example.com/");
+    expect(saved).toContain("data:image/png;base64,AA==");
+  });
+
+  it("shows the error with a retry and a recovery copy when saving fails", async () => {
+    storage.update.mockRejectedValueOnce(new Error("This note changed in another view."));
+    render(<NoteEditor />);
+    await screen.findByText("Saved content");
+
+    insertContent();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("changed in another view");
+    expect(screen.getByRole("button", { name: "Retry save" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save a copy" })).toBeVisible();
+  });
+
+  it("saves a recovery copy of the current text after a failed save", async () => {
+    storage.update.mockRejectedValueOnce(new Error("This note changed in another view."));
+    storage.createNote.mockResolvedValue(note({ id: "copy" }));
+    render(<NoteEditor />);
+    await screen.findByText("Saved content");
+    insertContent();
+    await screen.findByRole("alert");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save a copy" }));
+
+    expect(await screen.findByText("Saved a copy to Collections")).toBeVisible();
+    expect(JSON.stringify(storage.createNote.mock.calls[0]?.[0])).toContain("Added content");
+  });
+
+  it("ignores an older failure while the latest edit is pending and after it succeeds", async () => {
+    const older = Promise.withResolvers<EditTarget>();
+    const newer = Promise.withResolvers<EditTarget>();
+    storage.update.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+    render(<NoteEditor />);
+    await screen.findByText("Saved content");
+
+    insertContent();
+    insertContent();
+    await act(async () => older.reject(new Error("Old failure")));
+    const pendingError = screen.queryByRole("alert")?.textContent;
+    await act(async () => newer.resolve({ noteId: "note-1", revision: 5 }));
+
+    expect(pendingError).toBeUndefined();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps the latest failure visible when an older operation succeeds late", async () => {
+    const older = Promise.withResolvers<EditTarget>();
+    storage.update.mockReturnValueOnce(older.promise).mockRejectedValueOnce(new Error("Latest failure"));
+    render(<NoteEditor />);
+    await screen.findByText("Saved content");
+
+    insertContent();
+    insertContent();
+    await screen.findByRole("alert");
+    await act(async () => older.resolve({ noteId: "note-1", revision: 4 }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Latest failure");
+  });
 });
 
-it("keeps the content editable and shows the error when deletion fails", async () => {
-  withDraft({ noteId: "note-1", baseRevision: 3 });
-  storage.deleteNote.mockRejectedValueOnce(new Error("This draft changed in another view."));
-  render(<NoteEditor />);
-  await screen.findByText("Saved content");
+describe("deletion", () => {
+  it("deletes the open note at its latest revision, then opens an empty editor", async () => {
+    storage.deleteNote.mockResolvedValue();
+    render(<NoteEditor />);
+    await screen.findByText("Saved content");
 
-  await confirmDelete();
+    await confirmDelete();
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("This draft changed in another view.");
-  expect(screen.getByText("Saved content")).toBeVisible();
-  expect(storage.startDraft).not.toHaveBeenCalled();
-  expect(document.querySelector("[contenteditable]")).toHaveAttribute("contenteditable", "true");
-});
+    await waitFor(() => expect(screen.queryByText("Saved content")).not.toBeInTheDocument());
+    expect(storage.deleteNote).toHaveBeenCalledExactlyOnceWith("note-1", 4);
+    expect(storage.selectNote).toHaveBeenCalledWith(null);
+    expect(storage.update.mock.invocationCallOrder[0]).toBeLessThan(
+      storage.deleteNote.mock.invocationCallOrder[0] ?? 0,
+    );
+    expect(screen.getByRole("button", { name: "Delete note" })).toBeDisabled();
+    await waitFor(() => expect(document.querySelector("[contenteditable]")).toHaveFocus());
+  });
 
-it("does not delete while a save is in progress", async () => {
-  withDraft({ noteId: "note-1", baseRevision: 3 });
-  storage.save.mockReturnValue(new Promise(() => undefined));
-  render(<NoteEditor />);
-  fireEvent.click(await screen.findByRole("button", { name: "Save note" }));
+  it("clears a new note that was never stored without deleting anything", async () => {
+    storage.opened = undefined;
+    storage.update.mockResolvedValue({ noteId: null, revision: 0 });
+    render(<NoteEditor />);
+    await screen.findByRole("button", { name: "Delete note" });
+    insertContent();
+    storage.update.mockResolvedValue({ noteId: null, revision: 0 });
 
-  await confirmDelete();
+    await confirmDelete();
 
-  expect(storage.update).not.toHaveBeenCalled();
-  expect(storage.deleteNote).not.toHaveBeenCalled();
-  expect(storage.startDraft).not.toHaveBeenCalled();
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-});
+    await waitFor(() => expect(screen.queryByText("Added content")).not.toBeInTheDocument());
+    expect(storage.deleteNote).not.toHaveBeenCalled();
+  });
 
-it.each([
-  { draft: { noteContent: "" }, enabled: false },
-  { draft: { noteContent: "", noteId: "note-1", baseRevision: 0 }, enabled: true },
-  { draft: {}, enabled: true },
-])("enables Delete note only when there is something to delete: $draft", async ({ draft, enabled }) => {
-  withDraft(draft);
+  it("keeps the note when deletion is declined", async () => {
+    render(<NoteEditor />);
 
-  render(<NoteEditor />);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete note" }));
+    fireEvent.click(screen.getByRole("button", { name: "No" }));
 
-  const button = await screen.findByRole("button", { name: "Delete note" });
-  expect(button.hasAttribute("disabled")).toBe(!enabled);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.getByText("Saved content")).toBeVisible();
+    expect(storage.deleteNote).not.toHaveBeenCalled();
+  });
+
+  it("keeps the content editable and shows the error when deletion fails", async () => {
+    storage.deleteNote.mockRejectedValueOnce(new Error("This note changed in another view."));
+    render(<NoteEditor />);
+    await screen.findByText("Saved content");
+
+    await confirmDelete();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("changed in another view");
+    expect(screen.getByText("Saved content")).toBeVisible();
+    expect(document.querySelector("[contenteditable]")).toHaveAttribute("contenteditable", "true");
+  });
 });

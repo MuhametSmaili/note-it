@@ -1,18 +1,25 @@
-import { createDatabase } from "@modules/database";
-import { createNotesStores, createPendingEditsStore } from "@modules/notes/storage";
+import { createDatabase, deleteDatabase } from "@modules/database";
+import type { NotesEnvironment } from "@modules/notes";
+import type { NotesDatabase } from "@modules/notes/storage";
+import {
+  createIndexedDbNotes,
+  notesDatabaseVersion,
+  retiredInboxDatabase,
+  upgradeNotesDatabase,
+} from "@modules/notes/storage";
 
-export const applicationDatabase = createDatabase({
+export const notesEnvironment: NotesEnvironment = {
+  createId: () => crypto.randomUUID(),
+  now: () => Date.now(),
+};
+
+export const notesDatabase = createDatabase<NotesDatabase>({
   name: "note-it",
-  version: 1,
-  upgrade: (database, previousVersion) => {
-    if (previousVersion < 1) createNotesStores(database);
-  },
+  version: notesDatabaseVersion,
+  upgrade: upgradeNotesDatabase(notesEnvironment),
 });
 
-export const pendingEditsDatabase = createDatabase({
-  name: "note-it-inbox",
-  version: 1,
-  upgrade: (database, previousVersion) => {
-    if (previousVersion < 1) createPendingEditsStore(database);
-  },
-});
+export const createNotesRepository = () => createIndexedDbNotes(notesDatabase, { environment: notesEnvironment });
+
+/** Delete the editor inbox of version 1.4. The extension does not use it now. */
+export const removeRetiredDatabases = () => deleteDatabase(retiredInboxDatabase);

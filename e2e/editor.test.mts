@@ -1,7 +1,7 @@
 import { expect, seedStorage, test } from "./fixtures/extension.mts";
 import { caretRect, openEditor } from "./fixtures/editor.mts";
 
-test("autosaves formatted editor changes to the draft record", async ({ page, serviceWorker, extensionUrl }) => {
+test("autosaves formatted editor changes into a new note", async ({ page, serviceWorker, extensionUrl }) => {
   await seedStorage(serviceWorker);
   await page.goto(`${extensionUrl}/popup.html`);
   const editor = page.locator('[contenteditable="true"]');
@@ -14,10 +14,10 @@ test("autosaves formatted editor changes to the draft record", async ({ page, se
   await expect(page.getByRole("button", { name: "Bold", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "Underline", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect
-    .poll(() => serviceWorker.evaluate(() => noteItTestStorage.read("noteIt.draft")))
-    .toMatchObject({
-      schemaVersion: 1,
-      draft: {
+    .poll(() => serviceWorker.evaluate(() => noteItTestStorage.notes()))
+    .toMatchObject([
+      {
+        title: "Autosaved note",
         noteContent: {
           type: "doc",
           content: [
@@ -28,7 +28,19 @@ test("autosaves formatted editor changes to the draft record", async ({ page, se
           ],
         },
       },
-    });
+    ]);
+});
+
+test("reopens the last edited note in a new view", async ({ page, context, serviceWorker, extensionUrl }) => {
+  await seedStorage(serviceWorker);
+  await page.goto(`${extensionUrl}/popup.html`);
+  await page.locator('[contenteditable="true"]').fill("Continue here");
+  await expect.poll(() => serviceWorker.evaluate(() => noteItTestStorage.notes())).toHaveLength(1);
+
+  const other = await context.newPage();
+  await other.goto(`${extensionUrl}/popup.html`);
+
+  await expect(other.locator('[contenteditable="true"]')).toHaveText("Continue here");
 });
 
 test("keeps the last line in view at the end of a long note", async ({ page, serviceWorker, extensionUrl }) => {

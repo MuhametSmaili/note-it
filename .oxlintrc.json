@@ -129,12 +129,8 @@
       "excludeFiles": [
         "**/__tests__/**",
         "**/*.test.*",
-        "src/modules/notes/internal/web-extension.ts",
-        "src/modules/database/internal/indexed-db.ts",
-        "src/modules/notes/internal/indexed-db-repository.ts",
-        "src/modules/notes/internal/database-schema.ts",
-        "src/modules/notes/internal/database-storage.ts",
-        "src/modules/notes/internal/database-migration.ts"
+        "src/modules/*/adapters/**",
+        "src/modules/database/internal/indexed-db.ts"
       ],
       "rules": {
         "architecture/dependencies": ["error", "domain"],

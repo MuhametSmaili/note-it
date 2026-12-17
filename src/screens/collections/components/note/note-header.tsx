@@ -1,7 +1,6 @@
-import { notes } from "@app/notes";
 import type { Note } from "@modules/notes";
-import { useNotes } from "@app/use-notes.hook";
-import { useTab } from "@app/providers/active-tab.provider";
+import { useOpenNote } from "@app/hooks/use-open-note.hook";
+import { useNotesService } from "@app/providers/notes.provider";
 import DeleteIcon from "@icons/delete.svg";
 import StarIcon from "@icons/star.svg";
 import StarFilledIcon from "@icons/star-filled.svg";
@@ -13,15 +12,10 @@ type NoteHeaderProps = {
 };
 
 const NoteHeader = ({ note, onError }: NoteHeaderProps) => {
-  const { dispatch } = useTab();
-  const { state } = useNotes();
+  const openNote = useOpenNote();
 
   const setCurrentNoteHandler = () => {
-    if (!state) return;
-    notes
-      .openNote(note.id, state.draft)
-      .then(() => dispatch({ type: "TAB_HANDLER", payload: 0 }))
-      .catch(onError);
+    openNote(note.id).catch(onError);
   };
 
   return (
@@ -45,6 +39,7 @@ type SingleNoteFooterProps = {
   onError: (error: unknown) => void;
 };
 export function SingleNoteFooter({ note, onDeleteNote, onError }: SingleNoteFooterProps) {
+  const notes = useNotesService();
   const onFavoriteToggleHandler = () => {
     notes.setFavorite(note.id, !note.isFavorite).catch(onError);
   };

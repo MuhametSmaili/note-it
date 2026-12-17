@@ -1,2 +1,10 @@
-export { createDatabase, request } from "./internal/indexed-db";
-export type { Database, DatabaseDefinition } from "./internal/indexed-db";
+export { createDatabase, deleteDatabase, deleteStores } from "./internal/indexed-db";
+export type {
+  Database,
+  DatabaseDefinition,
+  DBSchema,
+  IDBPDatabase,
+  StoreNames,
+  Transaction,
+  UpgradeTransaction,
+} from "./internal/indexed-db";

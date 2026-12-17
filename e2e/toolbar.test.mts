@@ -15,8 +15,8 @@ test("moves tools into the More menu in a narrow window and back when it widens"
   await expect(page.getByRole("button", { name: "Clear formatting", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Bold", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Italic", exact: true })).toBeVisible();
-  const save = await page.getByRole("button", { name: "Save note", exact: true }).boundingBox();
-  expect((save?.x ?? Infinity) + (save?.width ?? 0)).toBeLessThanOrEqual(420);
+  const more = await page.getByRole("button", { name: "More", exact: true }).boundingBox();
+  expect((more?.x ?? Infinity) + (more?.width ?? 0)).toBeLessThanOrEqual(420);
 
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("menuitemcheckbox", { name: "Blockquote", exact: true }).click();
@@ -27,7 +27,7 @@ test("moves tools into the More menu in a narrow window and back when it widens"
   await expect(page.getByRole("button", { name: "Blockquote", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("deletes the open saved note from the More menu", async ({ page, serviceWorker, extensionUrl }) => {
+test("deletes the open note from the More menu", async ({ page, serviceWorker, extensionUrl }) => {
   await seedStorage(serviceWorker, { notes: [richNote], currentNote: richNote });
   await page.goto(`${extensionUrl}/popup.html`);
   const editor = page.locator('[contenteditable="true"]');
@@ -39,23 +39,17 @@ test("deletes the open saved note from the More menu", async ({ page, serviceWor
 
   await expect(editor).toHaveText("");
   await expect(editor).toBeFocused();
-  await expect
-    .poll(() => serviceWorker.evaluate(() => noteItTestStorage.read("noteIt.notes")))
-    .toMatchObject({ notes: [] });
-  await expect
-    .poll(() => serviceWorker.evaluate(() => noteItTestStorage.read("noteIt.draft")))
-    .toMatchObject({
-      draft: { noteId: null, revision: 0, noteContent: { type: "doc", content: [{ type: "paragraph" }] } },
-    });
+  await expect.poll(() => serviceWorker.evaluate(() => noteItTestStorage.notes())).toEqual([]);
   await page.getByRole("button", { name: "Collections", exact: true }).click();
   await expect(page.getByRole("button", { name: "select-note", exact: true })).toHaveCount(0);
 });
 
-test("discards an unsaved draft with the keyboard", async ({ page, serviceWorker, extensionUrl }) => {
+test("deletes a new note with the keyboard", async ({ page, serviceWorker, extensionUrl }) => {
   await seedStorage(serviceWorker);
   await page.goto(`${extensionUrl}/popup.html`);
   const editor = page.locator('[contenteditable="true"]');
-  await editor.fill("Throwaway draft");
+  await editor.fill("Throwaway note");
+  await expect.poll(() => serviceWorker.evaluate(() => noteItTestStorage.notes())).toHaveLength(1);
   const more = page.getByRole("button", { name: "More", exact: true });
 
   await more.focus();
@@ -67,6 +61,7 @@ test("discards an unsaved draft with the keyboard", async ({ page, serviceWorker
   await page.keyboard.press("Enter");
 
   await expect(editor).toHaveText("");
+  await expect.poll(() => serviceWorker.evaluate(() => noteItTestStorage.notes())).toEqual([]);
   await page.getByRole("button", { name: "More", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "Delete note", exact: true })).toBeDisabled();
 });

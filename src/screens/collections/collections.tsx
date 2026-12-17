@@ -1,11 +1,10 @@
 import { Button } from "@components";
-import { notes as noteStore } from "@app/notes";
-import { useNotes } from "@app/use-notes.hook";
+import { useOpenNote } from "@app/hooks/use-open-note.hook";
+import { useNotes, useNotesService } from "@app/providers/notes.provider";
 import StarIcon from "@icons/star.svg";
 import StarFilledIcon from "@icons/star-filled.svg";
 import type { ChangeEvent } from "react";
 import { useMemo, useState } from "react";
-import { useTab } from "@app/providers/active-tab.provider";
 import NoteContent from "./components/note/note-content";
 import { SearchNotes } from "./components/search-notes";
 import type { Filter } from "./utils/filter-notes";
@@ -16,7 +15,8 @@ const Collections = () => {
   const { state, error: loadError } = useNotes();
   const notes = state?.notes;
   const [error, setError] = useState<string | null>(null);
-  const { dispatch } = useTab();
+  const notesService = useNotesService();
+  const openNote = useOpenNote();
 
   const visibleNotes = useMemo(() => getFilteredNotes(filter, notes), [notes, filter]);
 
@@ -28,7 +28,7 @@ const Collections = () => {
     const note = notes?.find((item) => item.id === id);
     if (!note) return;
     setError(null);
-    noteStore.deleteNote(id, note.revision).catch(reportError);
+    notesService.deleteNote(id, note.revision).catch(reportError);
   };
 
   const onSearchHandler = (e: ChangeEvent<HTMLInputElement>) => {
@@ -36,12 +36,8 @@ const Collections = () => {
   };
 
   const createNewNoteHandler = () => {
-    if (!state) return;
     setError(null);
-    noteStore
-      .startDraft(state.draft)
-      .then(() => dispatch({ type: "TAB_HANDLER", payload: 0 }))
-      .catch(reportError);
+    openNote(null).catch(reportError);
   };
 
   return (

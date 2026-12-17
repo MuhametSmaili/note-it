@@ -1,21 +1,35 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { Note } from "@modules/notes";
-import type { notes } from "@app/notes";
+import type { Note, NotesService } from "@modules/notes";
 import { ActiveTabProvider } from "@app/providers/active-tab.provider";
+import { NotesProvider } from "@app/providers/notes.provider";
+import { fakeNotesService } from "../../../../test/fixtures/notes-service";
 import NotesFolder from "../collections";
 
-const storage = vi.hoisted(() => ({
-  notes: [
-    { id: "1", revision: 2, title: "Visible", isFavorite: true, noteContent: "", createdAt: null, updatedAt: null },
-    { id: "2", revision: 0, title: "Hidden", isFavorite: false, noteContent: "", createdAt: null, updatedAt: null },
-  ],
-  deleteNote: vi.fn<typeof notes.deleteNote>(),
-}));
-
-vi.mock("@app/notes", () => ({ notes: { deleteNote: storage.deleteNote } }));
-vi.mock("@app/use-notes.hook", () => ({
-  useNotes: () => ({ state: { notes: storage.notes }, error: null }),
-}));
+const notes: Note[] = [
+  {
+    id: "1",
+    revision: 2,
+    title: "Visible",
+    isFavorite: true,
+    noteContent: "",
+    sortKey: 0,
+    createdAt: null,
+    updatedAt: null,
+  },
+  {
+    id: "2",
+    revision: 0,
+    title: "Hidden",
+    isFavorite: false,
+    noteContent: "",
+    sortKey: 1,
+    createdAt: null,
+    updatedAt: null,
+  },
+];
+const deleteNote = vi.fn<NotesService["deleteNote"]>();
+const snapshot = { state: { notes }, error: null };
+const service = fakeNotesService({ getSnapshot: () => snapshot, deleteNote });
 vi.mock("@icons/star.svg", () => ({ default: () => <svg data-testid="star" /> }));
 vi.mock("@icons/star-filled.svg", () => ({ default: () => <svg data-testid="star-filled" /> }));
 vi.mock("../components/note/note-content", () => ({
@@ -27,16 +41,18 @@ vi.mock("../components/note/note-content", () => ({
 }));
 
 it("deletes only the selected ID and revision under the favorites filter", () => {
-  storage.deleteNote.mockImplementation(() => new Promise(() => {}));
+  deleteNote.mockImplementation(() => new Promise(() => {}));
   render(
-    <ActiveTabProvider>
-      <NotesFolder />
-    </ActiveTabProvider>,
+    <NotesProvider service={service}>
+      <ActiveTabProvider>
+        <NotesFolder />
+      </ActiveTabProvider>
+    </NotesProvider>,
   );
   fireEvent.click(screen.getByRole("button", { name: "Favorites" }));
 
   fireEvent.click(screen.getByRole("button", { name: "Delete Visible" }));
 
   expect(screen.queryByRole("button", { name: "Delete Hidden" })).not.toBeInTheDocument();
-  expect(storage.deleteNote).toHaveBeenCalledExactlyOnceWith("1", 2);
+  expect(deleteNote).toHaveBeenCalledExactlyOnceWith("1", 2);
 });

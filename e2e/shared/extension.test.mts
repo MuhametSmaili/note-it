@@ -85,33 +85,29 @@ describe.each([
       .toBe(true);
     return readFile(file);
   };
+  const readNotes = () => browser.evaluate(control, "return noteItTestStorage.notes();");
+  const waitForNote = async (text: string) => {
+    await expect.poll(readNotes, { timeout: 20_000 }).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          noteContent: expect.objectContaining({
+            content: expect.arrayContaining([
+              expect.objectContaining({ content: [expect.objectContaining({ text })] }),
+            ]),
+          }),
+        }),
+      ]),
+    );
+  };
+  const editorText = (context: string) =>
+    browser.evaluate(context, "return document.querySelector('[contenteditable=\"true\"]').textContent;");
   const openStaleEditor = async () => {
-    await openEditor();
+    await openEditor({ currentNote: richNote, notes: [richNote] });
     const other = await openExtraPage(`${browser.origin}/popup.html`);
-    await waitFor(other, "document.querySelector('[contenteditable=\"true\"]')");
+    await waitFor(other, "document.querySelector('[contenteditable=\"true\"] h2')");
     await enterText(page, "First view");
-    await waitForDraft("First view");
+    await waitForNote("First view");
     return other;
-  };
-  const readDraft = () =>
-    browser.evaluate(
-      control,
-      `
-    return noteItTestStorage.draft();
-  `,
-    );
-  const waitForDraft = async (text: string) => {
-    await expect.poll(readDraft, { timeout: 20_000 }).toMatchObject({
-      content: expect.arrayContaining([expect.objectContaining({ content: [expect.objectContaining({ text })] })]),
-    });
-  };
-  const releaseStateTransaction = async () => {
-    await browser.evaluate(
-      control,
-      `
-    await noteItTestStorage.release();
-  `,
-    );
   };
   const createImage = async () => {
     const image = await browser.evaluate(
@@ -184,11 +180,11 @@ describe.each([
     if (browser.failures.length) throw new AggregateError(browser.failures, "Browser harness failed.");
   });
 
-  it("saves and reopens a rich-text note", async () => {
+  it("opens a rich-text note and reopens it from Collections", async () => {
     await openEditor({ currentNote: richNote, notes: [richNote] });
     await waitFor(page, 'document.querySelector(\'[contenteditable="true"] h2\')?.textContent === "Legacy heading"');
 
-    await click(page, '[aria-label="Save note"]');
+    await click(page, '[aria-label="Collections"]');
     await waitFor(page, "document.querySelector('[aria-label=\"select-note\"]')");
     await click(page, '[aria-label="select-note"]');
 
@@ -196,14 +192,10 @@ describe.each([
     expect(
       await browser.evaluate(page, "return document.querySelector('[contenteditable=\"true\"] u').textContent;"),
     ).toBe("Styled text");
-    const saved = await browser.evaluate(control, 'return noteItTestStorage.read("noteIt.notes");');
-    expect(saved).toMatchObject({
-      schemaVersion: 1,
-      notes: [{ id: String(richNote.id), noteContent: richNote.noteContent }],
-    });
+    expect(await readNotes()).toMatchObject([{ id: String(richNote.id), noteContent: richNote.noteContent }]);
   });
 
-  it("migrates a version-one collection and its newer draft without changing the source keys", async () => {
+  it("imports a version-one collection and keeps unsaved draft text as its own note", async () => {
     const note = { ...richNote, id: String(richNote.id), revision: 0, createdAt: null, updatedAt: null };
     const draft = {
       id: "migrated-draft",
@@ -213,107 +205,38 @@ describe.each([
       noteContent: note.noteContent,
     };
     const collection = { schemaVersion: 1, revision: 0, notes: [note], draft };
-    const checkpoint = { schemaVersion: 1, revision: 3, draft: { ...draft, revision: 3 } };
+    const checkpoint = {
+      schemaVersion: 1,
+      revision: 3,
+      draft: { ...draft, revision: 3, noteContent: content("Unsaved") },
+    };
     const source = { "noteIt.notes": collection, "noteIt.draft": checkpoint };
 
     await openEditor(source);
 
-    expect(await readDraft()).toEqual(richNote.noteContent);
-    expect(await browser.evaluate(control, 'return noteItTestStorage.read("noteIt.notes");')).toMatchObject({
-      revision: 3,
-      notes: [note],
-      draft: checkpoint.draft,
-    });
+    expect(await editorText(page)).toBe("Unsaved");
+    expect(await readNotes()).toMatchObject([
+      { ...note, sortKey: 0 },
+      { id: "migrated-draft", title: "Unsaved", noteContent: content("Unsaved"), revision: 0 },
+    ]);
     expect(
       await browser.evaluate(control, 'return extension.storage.local.get(["noteIt.notes", "noteIt.draft"]);'),
     ).toEqual(source);
   });
 
-  it("applies only the unacknowledged tail of a recovered coalesced edit", async () => {
-    await openEditor();
-    const draftId = await browser.evaluate(control, 'return (await noteItTestStorage.read("noteIt.draft")).draft.id;');
-    if (typeof draftId !== "string") throw new Error("Missing draft ID.");
-    await browser.navigate(page, "about:blank");
-    const edit = {
-      sequence: 1,
-      session: "recovered-session",
-      ids: [1],
-      request: {
-        id: 1,
-        target: { id: draftId, revision: 0 },
-        operation: "update",
-        title: "",
-        content: content("First snapshot"),
-      },
-    };
-    await browser.evaluate(control, `await noteItTestStorage.restorePending(${JSON.stringify([edit])});`);
-    await openEditor();
-    await waitForDraft("First snapshot");
-    await browser.navigate(page, "about:blank");
-    const newer = { ...edit, ids: [1, 2], request: { ...edit.request, id: 2, content: content("Latest snapshot") } };
-
-    await browser.evaluate(control, `await noteItTestStorage.restorePending(${JSON.stringify([newer])});`);
-    await openEditor();
-    await waitForDraft("Latest snapshot");
-
-    expect(await browser.evaluate(control, 'return noteItTestStorage.read("noteIt.draft");')).toMatchObject({
-      revision: 2,
-      draft: { id: draftId, revision: 2 },
-    });
-    expect(await browser.evaluate(control, "return noteItTestStorage.pending();")).toEqual([]);
-    expect(await browser.evaluate(control, 'return noteItTestStorage.read("noteIt.notes");')).toMatchObject({
-      notes: [],
-    });
-  });
-
-  it.each([
-    { kind: "first draft", values: {} },
-    { kind: "saved-note draft", values: { currentNote: richNote, notes: [richNote] } },
-  ])("persists the latest queued $kind after its editor closes", async ({ values }) => {
-    await openEditor(values);
-    const initialCollection = await browser.evaluate(control, 'return noteItTestStorage.read("noteIt.notes");');
-    onTestFinished(releaseStateTransaction);
-    await browser.evaluate(
-      control,
-      `
-      await noteItTestStorage.hold();
-    `,
-    );
-
-    await enterText(page, "Intermediate edit");
-    await enterText(page, "Queued edit");
-    await waitFor(control, 'JSON.stringify(await noteItTestStorage.pending()).includes("Queued edit")');
-    await browser.closePage(page);
-    page = await browser.page("about:blank");
-    await releaseStateTransaction();
-    await browser.navigate(page, `${browser.origin}/popup.html`);
-    await waitFor(page, "document.querySelector('[contenteditable=\"true\"]')");
-
-    await waitForDraft("Queued edit");
-    expect(
-      await browser.evaluate(page, "return document.querySelector('[contenteditable=\"true\"]').textContent;"),
-    ).toBe("Queued edit");
-    expect(await browser.evaluate(control, 'return noteItTestStorage.read("noteIt.notes");')).toEqual(
-      initialCollection,
-    );
-  });
-
-  it("rejects a conflicting edit without replacing local text or the saved draft", async () => {
+  it("rejects a conflicting edit without replacing local text or the stored note", async () => {
     const other = await openStaleEditor();
-    const savedDraft = await readDraft();
+    const stored = await readNotes();
 
     await enterText(other, "Second view");
 
     await waitFor(other, 'document.querySelector(\'[role="alert"]\')?.textContent.includes("changed in another view")');
-    expect(
-      await browser.evaluate(other, "return document.querySelector('[contenteditable=\"true\"]').textContent;"),
-    ).toBe("Second view");
-    expect(await readDraft()).toEqual(savedDraft);
+    expect(await editorText(other)).toBe("Second view");
+    expect(await readNotes()).toEqual(stored);
   });
 
-  it("saves a recovery copy without replacing the other view’s draft", async () => {
+  it("saves a recovery copy without replacing the note edited in the other view", async () => {
     const other = await openStaleEditor();
-    const savedDraft = await readDraft();
     await enterText(other, "Second view");
     await waitFor(other, 'document.querySelector(\'[role="alert"]\')?.textContent.includes("changed in another view")');
 
@@ -325,16 +248,10 @@ describe.each([
     );
 
     await waitFor(other, 'document.querySelector("output")?.textContent === "Saved a copy to Collections"');
-    const saved = await browser.evaluate(
-      control,
-      `
-      return noteItTestStorage.read("noteIt.notes");
-    `,
-    );
-    expect(saved).toMatchObject({
-      draft: { noteContent: savedDraft },
-      notes: [{ title: "Second view", noteContent: { content: [{ content: [{ text: "Second view" }] }] } }],
-    });
+    expect(await readNotes()).toMatchObject([
+      { id: String(richNote.id), title: "First view" },
+      { title: "Second view" },
+    ]);
   });
 
   it("captures a page through the background and opens the styled crop preview iframe", async () => {

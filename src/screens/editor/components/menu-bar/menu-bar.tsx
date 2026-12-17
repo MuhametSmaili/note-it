@@ -6,7 +6,6 @@ import { Fragment } from "react";
 import type { MenuItem } from "./menu";
 import { Menu } from "./menu";
 import { Heading } from "./menu-item/heading";
-import { SaveNote } from "./menu-item/save-note";
 import { ScreenshotArea, takeScreenshot } from "./menu-item/screenshot-area";
 import { useDownloadNote } from "./menu-item/use-download-note.hook";
 import type { ToolId } from "./toolbar-layout";
@@ -27,7 +26,6 @@ import Undo from "@icons/undo.svg";
 
 type MenuBarProps = {
   editor: Editor;
-  onSave: () => void;
   onDelete: () => void;
   onEnterFocusMode: () => void;
   canDelete: boolean;
@@ -55,7 +53,7 @@ const ToolButton = ({ tool: { label, icon: Icon, run }, pressed }: { tool: Tool;
   </Button>
 );
 
-export const MenuBar = ({ editor, onSave, onDelete, onEnterFocusMode, canDelete }: MenuBarProps) => {
+export const MenuBar = ({ editor, onDelete, onEnterFocusMode, canDelete }: MenuBarProps) => {
   const active = useEditorState({
     editor,
     selector: ({ editor: current }): Partial<Record<ToolId, boolean>> => ({
@@ -131,7 +129,6 @@ export const MenuBar = ({ editor, onSave, onDelete, onEnterFocusMode, canDelete 
         >
           <DotsThree aria-hidden="true" />
         </Menu>
-        <SaveNote onSave={onSave} />
       </div>
       <div className="icon-circle relative mt-2 block w-full border-b border-primary" />
     </>

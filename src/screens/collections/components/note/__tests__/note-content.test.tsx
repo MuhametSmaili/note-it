@@ -1,17 +1,19 @@
 import { render, screen } from "@testing-library/react";
 import { ActiveTabProvider } from "@app/providers/active-tab.provider";
+import { NotesProvider } from "@app/providers/notes.provider";
+import { fakeNotesService } from "../../../../../../test/fixtures/notes-service";
 import { storedRichNote } from "../../../../../../test/fixtures/rich-note";
 import NoteContent from "../note-content";
-
-vi.mock("@app/use-notes.hook", () => ({ useNotes: () => ({ state: null, error: null }) }));
 
 it("renders stored rich-text JSON in a read-only preview", async () => {
   const onDelete = vi.fn<(id: string) => void>();
 
   const { container } = render(
-    <ActiveTabProvider>
-      <NoteContent note={storedRichNote} onDeleteNoteHandler={onDelete} onError={vi.fn<(error: unknown) => void>()} />
-    </ActiveTabProvider>,
+    <NotesProvider service={fakeNotesService()}>
+      <ActiveTabProvider>
+        <NoteContent note={storedRichNote} onDeleteNoteHandler={onDelete} onError={vi.fn<(error: unknown) => void>()} />
+      </ActiveTabProvider>
+    </NotesProvider>,
   );
 
   expect(await screen.findByRole("heading", { name: "Legacy heading", level: 2 })).toBeVisible();

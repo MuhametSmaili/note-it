@@ -1,2 +1,4 @@
-export { createNotesStores, createPendingEditsStore } from "./internal/database-schema";
-export { createNotesRepository } from "./internal/indexed-db-repository";
+export { createIndexedDbNotes } from "./adapters/indexed-db/repository";
+export type { IndexedDbNotesOptions } from "./adapters/indexed-db/repository";
+export { notesDatabaseVersion, retiredInboxDatabase, upgradeNotesDatabase } from "./adapters/indexed-db/schema";
+export type { NotesDatabase } from "./adapters/indexed-db/schema";

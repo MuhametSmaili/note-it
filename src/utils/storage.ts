@@ -15,10 +15,14 @@ export type LocalSettings = Partial<EditorAppearance> & {
   windowType?: "popup" | "window";
 };
 
+/** The note that the editor opens next on this device. `noteId: null` means a new, empty note. */
+export type LastOpenedNote = { readonly noteId: string | null };
+
 export interface LocalStorage {
   screenshot?: Screenshot;
   settings: LocalSettings;
   activeWindow?: Array<{ windowId: number }>;
+  lastOpenedNote?: LastOpenedNote;
 }
 
 export const defaultSettings: LocalSettings = { theme: "system", windowType: "popup" };

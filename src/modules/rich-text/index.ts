@@ -6,7 +6,7 @@ import StarterKit from "@tiptap/starter-kit";
 /** The supported editor content. Strings contain unchanged legacy HTML. */
 export type NoteContent = JSONContent | string;
 
-/** Create extensions for editing, previews, and content validation. */
+/** Create the editor extensions. Use them to edit, to show previews and to validate content. */
 export const createEditorExtensions = () => [
   StarterKit,
   Image.configure({ allowBase64: true, HTMLAttributes: { class: "block mx-auto" } }),
@@ -61,7 +61,7 @@ const isNode = (value: unknown, depth = 0): value is JSONContent => {
   );
 };
 
-/** Validate content without changing HTML, document nodes, marks, or attributes. */
+/** Validate content. Do not change HTML, document nodes, marks or attributes. */
 export function readNoteContent(value: unknown): NoteContent {
   if (typeof value === "string") return value;
   if (!isNode(value) || value.type !== "doc") throw new Error("The note contains an invalid document.");
@@ -69,11 +69,23 @@ export function readNoteContent(value: unknown): NoteContent {
   return structuredClone(value);
 }
 
-/** Validate a new editor write. Legacy HTML is accepted only when reading stored data. */
+/** Validate a new editor write. Accept legacy HTML only when you read stored data. */
 export function readEditorDocument(value: unknown): JSONContent {
   const content = readNoteContent(value);
   if (typeof content === "string") throw new Error("New edits must contain an editor document.");
   return content;
+}
+
+/** Return the first line of text. Use a fallback name for a document with only images or no content. */
+export function noteTitle(content: JSONContent): string {
+  const document = schema.nodeFromJSON(content);
+  const text = document.textBetween(0, document.content.size, "\n", "\n");
+  const line = text
+    .split("\n")
+    .map((part) => part.trim())
+    .find((part) => part.length > 0);
+  if (line) return line;
+  return hasNoteContent(content) ? "Image note" : "Untitled note";
 }
 
 /** Check whether a validated document contains text or an image. */

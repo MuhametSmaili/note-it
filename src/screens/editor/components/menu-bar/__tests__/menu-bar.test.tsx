@@ -29,15 +29,7 @@ vi.mock("../menu-item/screenshot-area", () => ({
 let editor: Editor;
 
 const renderMenuBar = ({ onDelete = vi.fn<() => void>(), canDelete = true } = {}) =>
-  render(
-    <MenuBar
-      editor={editor}
-      onSave={vi.fn<() => void>()}
-      onDelete={onDelete}
-      onEnterFocusMode={vi.fn<() => void>()}
-      canDelete={canDelete}
-    />,
-  );
+  render(<MenuBar editor={editor} onDelete={onDelete} onEnterFocusMode={vi.fn<() => void>()} canDelete={canDelete} />);
 
 const pressKey = (key: string) => fireEvent.keyDown(document.activeElement ?? document.body, { key });
 
