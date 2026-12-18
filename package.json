@@ -54,7 +54,7 @@
     "@tiptap/suggestion": "3.35.2",
     "allo-font": "1.2.5",
     "clsx": "2.1.1",
-    "html-to-pdfmake": "2.6.2",
+    "html-to-pdfmake": "3.0.0",
     "idb": "8.0.4",
     "pdfmake": "0.3.16",
     "react": "19.3.1",
