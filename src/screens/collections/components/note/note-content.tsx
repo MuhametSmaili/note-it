@@ -3,6 +3,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import type { Note } from "@modules/notes";
 import { createEditorExtensions } from "@modules/rich-text";
 import { ConfirmNoteDeletion } from "@components";
+import { useNoteImages } from "@app/hooks/use-note-images.hook";
 import NoteHeader, { SingleNoteFooter } from "./note-header";
 
 type NoteContentProps = {
@@ -13,9 +14,10 @@ type NoteContentProps = {
 
 const NoteContent = ({ note, onDeleteNoteHandler, onError }: NoteContentProps) => {
   const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
+  const { imageView } = useNoteImages();
 
   const editor = useEditor({
-    extensions: createEditorExtensions(),
+    extensions: createEditorExtensions({ imageView }),
     content: note.noteContent,
     editable: false,
     editorProps: {

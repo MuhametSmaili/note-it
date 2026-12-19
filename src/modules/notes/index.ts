@@ -4,6 +4,7 @@ export { NotesConflictError } from "./internal/model";
 export type {
   EditTarget,
   Note,
+  NoteAttachments,
   NoteEditorSession,
   NotesEnvironment,
   NotesService,
@@ -11,3 +12,5 @@ export type {
   NotesState,
 } from "./internal/model";
 export type { NotesChange, NotesList, NotesRepository } from "./internal/repository";
+export type { Attachment } from "./internal/attachments";
+export { attachmentGracePeriod } from "./internal/attachments";

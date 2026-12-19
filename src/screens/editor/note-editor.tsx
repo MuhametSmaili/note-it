@@ -1,4 +1,5 @@
 import { Button, ConfirmNoteDeletion } from "@components";
+import { useNoteImages } from "@app/hooks/use-note-images.hook";
 import { useNotesService } from "@app/providers/notes.provider";
 import type { Note } from "@modules/notes";
 import { createEditorExtensions, hasNoteContent } from "@modules/rich-text";
@@ -12,7 +13,7 @@ import { useFocusMode } from "./components/focus-mode/use-focus-mode.hook";
 import { MenuBar } from "./components/menu-bar/menu-bar";
 import { SlashCommands } from "./components/slash-command/slash-command";
 import { useNoteEditing } from "./hooks/use-note-editing.hook";
-import { paste } from "./utils/paste-handler";
+import { createPasteHandler } from "./utils/paste-handler";
 
 const emptyDocument: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
@@ -25,6 +26,9 @@ type NoteEditorViewProps = {
 
 function NoteEditorView({ note, autofocus, onDeleted }: NoteEditorViewProps) {
   const editing = useNoteEditing(note);
+  const notes = useNotesService();
+  const images = useNoteImages();
+  const [paste] = useState(() => createPasteHandler(notes.attachments.add));
   const [content] = useState(() => note?.noteContent ?? emptyDocument);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const {
@@ -34,7 +38,7 @@ function NoteEditorView({ note, autofocus, onDeleted }: NoteEditorViewProps) {
 
   const caretGap = focusMode ? 40 : 16;
   const editor = useEditor({
-    extensions: [...createEditorExtensions(), SlashCommands],
+    extensions: [...createEditorExtensions({ imageView: images.imageView }), SlashCommands],
     shouldRerenderOnTransaction: true,
     content,
     autofocus,
@@ -86,6 +90,7 @@ function NoteEditorView({ note, autofocus, onDeleted }: NoteEditorViewProps) {
           onDelete={() => setConfirmingDelete(true)}
           onEnterFocusMode={() => setFocusMode(true)}
           canDelete={editing.noteId !== null || !isEmpty}
+          embedImages={images.embedImages}
         />
       )}
       {editing.feedback?.kind === "error" ? (

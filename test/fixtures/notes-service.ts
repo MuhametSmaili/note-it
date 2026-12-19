@@ -16,6 +16,7 @@ export function fakeNotesService(methods: Partial<NotesService> = {}): NotesServ
     setFavorite: unexpected("setFavorite"),
     deleteNote: unexpected("deleteNote"),
     edit: unexpected("edit"),
+    attachments: { add: unexpected("attachments.add"), read: async () => undefined },
     ...methods,
   };
 }

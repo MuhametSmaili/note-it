@@ -16,6 +16,10 @@ const content = (text: string) => ({
   content: [{ type: "paragraph", content: [{ type: "text", text }] }],
 });
 
+/** The stored form of imported content: its inline images become attachment references. */
+const withStoredImages = (value: unknown): unknown =>
+  JSON.parse(JSON.stringify(value).replaceAll(/data:image\/[^"]+/g, "attachment:ID"));
+
 describe.each([
   { name: "Chrome", launch: launchChromiumDriver },
   { name: "Firefox", launch: launchFirefoxDriver },
@@ -86,6 +90,8 @@ describe.each([
     return readFile(file);
   };
   const readNotes = () => browser.evaluate(control, "return noteItTestStorage.notes();");
+  const readStoredNotes = async () =>
+    JSON.parse(JSON.stringify(await readNotes()).replaceAll(/attachment:[\w-]+/g, "attachment:ID")) as unknown;
   const waitForNote = async (text: string) => {
     await expect.poll(readNotes, { timeout: 20_000 }).toEqual(
       expect.arrayContaining([
@@ -192,7 +198,13 @@ describe.each([
     expect(
       await browser.evaluate(page, "return document.querySelector('[contenteditable=\"true\"] u').textContent;"),
     ).toBe("Styled text");
-    expect(await readNotes()).toMatchObject([{ id: String(richNote.id), noteContent: richNote.noteContent }]);
+    expect(await readStoredNotes()).toMatchObject([
+      {
+        id: String(richNote.id),
+        noteContent: withStoredImages(richNote.noteContent),
+        attachmentIds: [expect.any(String)],
+      },
+    ]);
   });
 
   it("imports a version-one collection and keeps unsaved draft text as its own note", async () => {
@@ -215,8 +227,8 @@ describe.each([
     await openEditor(source);
 
     expect(await editorText(page)).toBe("Unsaved");
-    expect(await readNotes()).toMatchObject([
-      { ...note, sortKey: 0 },
+    expect(await readStoredNotes()).toMatchObject([
+      { ...note, noteContent: withStoredImages(note.noteContent), sortKey: 0 },
       { id: "migrated-draft", title: "Unsaved", noteContent: content("Unsaved"), revision: 0 },
     ]);
     expect(

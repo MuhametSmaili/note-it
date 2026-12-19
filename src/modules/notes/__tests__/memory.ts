@@ -1,5 +1,7 @@
+import { attachmentIds } from "../../rich-text";
 import { createNotesService, NotesConflictError } from "../index";
-import type { Note, NotesChange, NotesEnvironment, NotesRepository, SelectedNoteStore } from "../index";
+import type { Attachment, Note, NotesChange, NotesEnvironment, NotesRepository, SelectedNoteStore } from "../index";
+import { collectAttachments, referenceChanges, removeNow } from "../internal/attachments";
 import { byCollectionOrder, isRecord, readNote } from "../internal/codec";
 
 export const testNow = 1_800_000_000_000;
@@ -29,6 +31,7 @@ const readAll = (source: Map<string, unknown>) => {
  * `pauseNextWrite` stops the next write after its change runs, before the commit.
  * `hold` stops all later storage operations until you call the returned function.
  * `reset` replaces all records, like an external reset, and tells all views.
+ * Attachments and their unused marks follow the same rules as the IndexedDB adapter. `advance` moves the clock.
  */
 export function memoryStorage(initial: readonly unknown[] = []) {
   let records = new Map<string, unknown>(
@@ -41,7 +44,25 @@ export function memoryStorage(initial: readonly unknown[] = []) {
   const gates: Array<{ entered: () => void; released: Promise<void> }> = [];
   const commits = vi.fn<(ids: readonly string[]) => void>();
 
-  const environment: NotesEnvironment = { createId: () => `new-${++sequence}`, now: () => testNow };
+  let files = new Map<string, Attachment>();
+  let orphans = new Map<string, number>();
+  let clock = testNow;
+  const environment: NotesEnvironment = { createId: () => `new-${++sequence}`, now: () => clock };
+
+  type Draft = {
+    readonly records: Map<string, unknown>;
+    readonly files: Map<string, Attachment>;
+    readonly orphans: Map<string, number>;
+  };
+
+  const collect = (draft: Draft) => {
+    if (draft.orphans.size === 0) return;
+    const referenced = new Set<string>();
+    draft.records.forEach((value) => attachmentIds(value, referenced));
+    const { used, expired } = collectAttachments([...draft.orphans], referenced, clock);
+    [...used, ...expired].forEach((id) => draft.orphans.delete(id));
+    expired.forEach((id) => draft.files.delete(id));
+  };
 
   const serial = <T>(task: () => Promise<T>) => {
     const result = queue.catch(() => undefined).then(task);
@@ -51,11 +72,12 @@ export function memoryStorage(initial: readonly unknown[] = []) {
 
   const notify = (change: NotesChange) => queueMicrotask(() => watchers.forEach((listener) => listener(change)));
 
-  const commit = <T>(apply: (next: Map<string, unknown>, changed: Set<string>) => T) =>
+  const commit = <T>(apply: (next: Map<string, unknown>, changed: Set<string>, draft: Draft) => T) =>
     serial(async () => {
       const next = new Map(records);
+      const draft: Draft = { records: next, files: new Map(files), orphans: new Map(orphans) };
       const changed = new Set<string>();
-      const value = apply(next, changed);
+      const value = apply(next, changed, draft);
       const gate = gates.shift();
       if (gate) {
         gate.entered();
@@ -64,6 +86,8 @@ export function memoryStorage(initial: readonly unknown[] = []) {
       const failure = failures.shift();
       if (failure) throw failure;
       records = next;
+      files = draft.files;
+      orphans = draft.orphans;
       if (changed.size > 0) {
         commits([...changed]);
         notify({ kind: "notes", ids: [...changed] });
@@ -75,20 +99,34 @@ export function memoryStorage(initial: readonly unknown[] = []) {
     list: () => serial(async () => readAll(records)),
     get: (id) => serial(async () => read(records, id)),
     save: (id, change) =>
-      commit((next, changed) => {
-        const note = change(read(next, id));
+      commit((next, changed, draft) => {
+        const current = read(next, id);
+        const note = change(current);
         if (note) {
           next.set(id, structuredClone(note));
           changed.add(id);
+          const { added, removed } = referenceChanges(current, note);
+          added.forEach((used) => draft.orphans.delete(used));
+          removed.forEach((unused) => draft.orphans.set(unused, clock));
         }
         return note;
       }),
     remove: (id, expectedRevision) =>
-      commit((next, changed) => {
-        if (read(next, id)?.revision !== expectedRevision) throw new NotesConflictError();
+      commit((next, changed, draft) => {
+        const current = read(next, id);
+        if (current?.revision !== expectedRevision) throw new NotesConflictError();
         next.delete(id);
         changed.add(id);
+        attachmentIds(current).forEach((unused) => draft.orphans.set(unused, removeNow));
+        collect(draft);
       }),
+    addAttachment: (attachment) =>
+      commit((_next, _changed, draft) => {
+        draft.files.set(attachment.id, attachment);
+        draft.orphans.set(attachment.id, clock);
+      }),
+    getAttachment: (id) => serial(async () => files.get(id)),
+    collectAttachments: () => commit((_next, _changed, draft) => collect(draft)),
     watch: (listener) => {
       watchers.add(listener);
       return () => watchers.delete(listener);
@@ -123,6 +161,11 @@ export function memoryStorage(initial: readonly unknown[] = []) {
       return released.resolve;
     },
     stored: (id: string) => records.get(id),
+    attachments: () => [...files.keys()],
+    orphans: () => new Map(orphans),
+    advance: (milliseconds: number) => {
+      clock += milliseconds;
+    },
     put: (value: unknown, id: string) => {
       records.set(id, value);
     },

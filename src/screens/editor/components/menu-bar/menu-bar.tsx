@@ -29,6 +29,8 @@ type MenuBarProps = {
   onDelete: () => void;
   onEnterFocusMode: () => void;
   canDelete: boolean;
+  /** Replaces stored image references with image data before the PDF export. */
+  embedImages?: (html: string) => Promise<string>;
 };
 
 type Tool = {
@@ -53,7 +55,7 @@ const ToolButton = ({ tool: { label, icon: Icon, run }, pressed }: { tool: Tool;
   </Button>
 );
 
-export const MenuBar = ({ editor, onDelete, onEnterFocusMode, canDelete }: MenuBarProps) => {
+export const MenuBar = ({ editor, onDelete, onEnterFocusMode, canDelete, embedImages }: MenuBarProps) => {
   const active = useEditorState({
     editor,
     selector: ({ editor: current }): Partial<Record<ToolId, boolean>> => ({
@@ -67,7 +69,7 @@ export const MenuBar = ({ editor, onDelete, onEnterFocusMode, canDelete }: MenuB
     }),
   });
   const { rowRef, layout } = useToolbarLayout();
-  const pdf = useDownloadNote(editor);
+  const pdf = useDownloadNote(editor, embedImages);
 
   const chain = () => editor.chain().focus();
   const tools: Record<ToolId, Tool> = {

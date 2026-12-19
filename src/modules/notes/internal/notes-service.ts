@@ -1,7 +1,16 @@
-import { hasNoteContent, noteTitle, readEditorDocument } from "../../rich-text";
+import { attachmentIdOf, attachmentSource, hasNoteContent, noteTitle, readEditorDocument } from "../../rich-text";
 import type { JSONContent } from "@tiptap/core";
+import { readAttachmentBlob } from "./attachments";
 import { byCollectionOrder } from "./codec";
-import type { EditTarget, Note, NoteEditorSession, NotesEnvironment, NotesService, NotesSnapshot } from "./model";
+import type {
+  EditTarget,
+  Note,
+  NoteAttachments,
+  NoteEditorSession,
+  NotesEnvironment,
+  NotesService,
+  NotesSnapshot,
+} from "./model";
 import { NotesConflictError } from "./model";
 import type { NotesChange, NotesRepository } from "./repository";
 
@@ -238,6 +247,23 @@ function createEditSession(
   };
 }
 
+// Attachments.
+
+function createAttachments(repository: NotesRepository, environment: NotesEnvironment): NoteAttachments {
+  return {
+    add: async (image) => {
+      const blob = readAttachmentBlob(image);
+      const id = environment.createId();
+      await repository.addAttachment({ id, type: blob.type, size: blob.size, createdAt: environment.now(), blob });
+      return attachmentSource(id);
+    },
+    read: async (src) => {
+      const id = attachmentIdOf(src);
+      return id === undefined ? undefined : (await repository.getAttachment(id))?.blob;
+    },
+  };
+}
+
 // The service that the views use.
 
 const stored = (note: Note | null): Note => {
@@ -290,5 +316,7 @@ export function createNotesService(dependencies: NotesServiceDependencies): Note
           if (initial.noteId === null && note.revision === 0) selectedNote.set(note.id).catch(logSelectionError);
         },
       }),
+
+    attachments: createAttachments(repository, environment),
   };
 }
