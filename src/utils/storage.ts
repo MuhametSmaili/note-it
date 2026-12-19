@@ -13,6 +13,7 @@ export function isTheme(value: unknown): value is Theme {
 export type LocalSettings = Partial<EditorAppearance> & {
   theme: Theme;
   windowType?: "popup" | "window";
+  typewriterMode?: boolean;
 };
 
 /** The note that the editor opens next on this device. `noteId: null` means a new, empty note. */

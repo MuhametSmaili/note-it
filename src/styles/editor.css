@@ -35,6 +35,10 @@
   padding: var(--focus-margin) max(var(--focus-margin), calc((100% - var(--editor-max-width, 100%)) / 2));
 }
 
+.note-editor[data-typewriter] .ProseMirror {
+  padding-bottom: 50vh;
+}
+
 .ProseMirror-focused {
   border: none;
   outline: none;

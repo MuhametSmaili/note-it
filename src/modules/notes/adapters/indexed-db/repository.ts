@@ -1,15 +1,18 @@
 import type { Database, Transaction } from "@modules/database";
 import { platform } from "@platform/extension";
+import { attachmentIds } from "../../../rich-text";
+import type { Attachment } from "../../internal/attachments";
+import { collectAttachments, readAttachment, referenceChanges, removeNow } from "../../internal/attachments";
 import { byCollectionOrder, isRecord, readNote } from "../../internal/codec";
 import { legacyStorageKeys, readLegacyStorage } from "../../internal/legacy";
 import type { Note, NotesEnvironment } from "../../internal/model";
 import { NotesConflictError } from "../../internal/model";
 import type { NotesChange, NotesList, NotesRepository } from "../../internal/repository";
 import type { NotesDatabase } from "./schema";
-import { legacyImport, toRow } from "./schema";
+import { createImageExtractor, legacyImport, toRow } from "./schema";
 
 const channelName = "note-it:notes";
-const stores = ["notes", "migrations"] as const;
+const stores = ["notes", "migrations", "attachments", "orphans"] as const;
 
 type NotesTransaction = Transaction<NotesDatabase, (typeof stores)[number], "readwrite">;
 
@@ -19,18 +22,52 @@ export type IndexedDbNotesOptions = {
   readonly readLegacy?: () => Promise<Record<string, unknown>>;
 };
 
-/** The note records in one transaction. Each write adds the note ID to the change notice. */
+/** The records in one transaction. Each note write adds the note ID to the change notice. */
 type NoteRecords = {
   readonly list: () => Promise<NotesList>;
   readonly get: (id: string) => Promise<Note | undefined>;
-  readonly put: (note: Note) => Promise<void>;
-  readonly remove: (id: string) => Promise<void>;
+  readonly put: (note: Note, previous: Note | undefined) => Promise<void>;
+  readonly remove: (note: Note) => Promise<void>;
+  readonly addAttachment: (attachment: Attachment) => Promise<void>;
+  readonly getAttachment: (id: string) => Promise<Attachment | undefined>;
+  readonly collectAttachments: () => Promise<void>;
 };
 
 const rowId = (row: unknown) => (isRecord(row) && typeof row.id === "string" ? row.id : "unknown");
 
-function recordsIn(transaction: NotesTransaction, changed: Set<string>): NoteRecords {
+function attachmentsIn(transaction: NotesTransaction, now: number) {
+  const files = transaction.objectStore("attachments");
+  const orphans = transaction.objectStore("orphans");
+  const byAttachment = transaction.objectStore("notes").index("byAttachment");
+
+  const mark = (ids: readonly string[], since: number) => Promise.all(ids.map((id) => orphans.put({ since }, id)));
+
+  return {
+    add: async (attachment: Attachment) => {
+      await Promise.all([files.put(attachment), orphans.put({ since: now }, attachment.id)]);
+    },
+    get: async (id: string) => readAttachment(await files.get(id)),
+    track: async (previous: unknown, next: unknown) => {
+      const { added, removed } = referenceChanges(previous, next);
+      await Promise.all([...added.map((id) => orphans.delete(id)), mark(removed, now)]);
+    },
+    release: (note: Note) => mark([...attachmentIds(note)], removeNow),
+    collect: async () => {
+      const [ids, marks] = await Promise.all([orphans.getAllKeys(), orphans.getAll()]);
+      if (ids.length === 0) return;
+      const users = await Promise.all(ids.map((id) => byAttachment.count(id)));
+      const referenced = new Set(ids.filter((_, index) => (users[index] ?? 0) > 0));
+      const entries = ids.map((id, index) => [id, marks[index]?.since ?? now] as const);
+      const { used, expired } = collectAttachments(entries, referenced, now);
+      await Promise.all([...used, ...expired].map((id) => orphans.delete(id)));
+      await Promise.all(expired.map((id) => files.delete(id)));
+    },
+  };
+}
+
+function recordsIn(transaction: NotesTransaction, changed: Set<string>, now: number): NoteRecords {
   const store = transaction.objectStore("notes");
+  const attachments = attachmentsIn(transaction, now);
   return {
     list: async () => {
       const notes: Note[] = [];
@@ -48,14 +85,18 @@ function recordsIn(transaction: NotesTransaction, changed: Set<string>): NoteRec
       const row = await store.get(id);
       return row === undefined ? undefined : readNote(row);
     },
-    put: async (note) => {
-      await store.put(toRow(note));
+    put: async (note, previous) => {
+      await Promise.all([store.put(toRow(note)), attachments.track(previous, note)]);
       changed.add(note.id);
     },
-    remove: async (id) => {
-      await store.delete(id);
-      changed.add(id);
+    remove: async (note) => {
+      await Promise.all([store.delete(note.id), attachments.release(note)]);
+      changed.add(note.id);
+      await attachments.collect();
     },
+    addAttachment: attachments.add,
+    getAttachment: attachments.get,
+    collectAttachments: attachments.collect,
   };
 }
 
@@ -78,6 +119,8 @@ function readChange(value: unknown): NotesChange | undefined {
  * Store notes in IndexedDB, one record for each note. Each view writes directly.
  * A revision check in the same transaction rejects an edit to an old version of a note.
  * After each commit, the other views get a change notice on a BroadcastChannel.
+ * Images are separate records. Each note write marks the images that the note stops using, in the same transaction.
+ * The `byAttachment` index finds the notes that use an image. Thus, cleanup does not read all notes.
  * On first use, the repository imports notes from extension storage.
  */
 export function createIndexedDbNotes(database: Database<NotesDatabase>, options: IndexedDbNotesOptions) {
@@ -90,7 +133,11 @@ export function createIndexedDbNotes(database: Database<NotesDatabase>, options:
       const migrations = transaction.objectStore("migrations");
       if (await migrations.get(legacyImport)) return;
       const store = transaction.objectStore("notes");
-      await Promise.all(notes.map((note) => store.put(toRow(note))));
+      const images = createImageExtractor(transaction.objectStore("attachments"), environment);
+      await Promise.all([
+        ...notes.map((note) => store.put(toRow({ ...note, noteContent: images.extract(note.noteContent) }))),
+        images.written(),
+      ]);
       await migrations.put({ completedAt: environment.now() }, legacyImport);
     });
   };
@@ -99,7 +146,7 @@ export function createIndexedDbNotes(database: Database<NotesDatabase>, options:
     const changed = new Set<string>();
     const outcome = await database.write(stores, async (transaction) => {
       if (!(await transaction.objectStore("migrations").get(legacyImport))) return { ready: false } as const;
-      return { ready: true, value: await operation(recordsIn(transaction, changed)) } as const;
+      return { ready: true, value: await operation(recordsIn(transaction, changed, environment.now())) } as const;
     });
     if (outcome.ready && changed.size > 0) broadcast({ kind: "notes", ids: [...changed] });
     return outcome;
@@ -119,17 +166,23 @@ export function createIndexedDbNotes(database: Database<NotesDatabase>, options:
     get: (id) => transact((notes) => notes.get(id)),
     save: (id, change) =>
       transact(async (notes) => {
-        const next = change(await notes.get(id));
+        const current = await notes.get(id);
+        const next = change(current);
         if (next && next.id !== id) throw new Error("A note cannot change its ID.");
-        if (next) await notes.put(next);
+        if (next) await notes.put(next, current);
         return next;
       }),
     remove: (id, expectedRevision) =>
       transact(async (notes) => {
         const current = await notes.get(id);
         if (current?.revision !== expectedRevision) throw new NotesConflictError();
-        await notes.remove(id);
+        await notes.remove(current);
       }),
+    addAttachment: (attachment) => transact((notes) => notes.addAttachment(attachment)),
+    getAttachment: (id) => transact((notes) => notes.getAttachment(id)),
+    collectAttachments: async () => {
+      await attempt((notes) => notes.collectAttachments());
+    },
     watch: (listener) => {
       const channel = new BroadcastChannel(channelName);
       channel.addEventListener("message", (event: MessageEvent<unknown>) => {

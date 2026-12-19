@@ -49,6 +49,9 @@ vi.mock("@app/providers/active-tab.provider", () => ({
   useTab: () => ({ dispatch: vi.fn<() => void>(), state: { activeTab: 0, focusMode: false } }),
 }));
 vi.mock("@hooks/use-editor-appearance.hook", () => ({ useEditorStyle: () => ({}) }));
+vi.mock("../components/typewriter-mode/use-typewriter-mode.hook", () => ({
+  useTypewriterMode: () => ({ on: false, toggle: vi.fn<() => void>() }),
+}));
 vi.mock("../components/menu-bar/menu-bar", () => ({
   MenuBar: ({ editor, onDelete, canDelete }: { editor: Editor; onDelete: () => void; canDelete: boolean }) => (
     <>
