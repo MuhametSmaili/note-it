@@ -29,7 +29,15 @@ vi.mock("../menu-item/screenshot-area", () => ({
 let editor: Editor;
 
 const renderMenuBar = ({ onDelete = vi.fn<() => void>(), canDelete = true } = {}) =>
-  render(<MenuBar editor={editor} onDelete={onDelete} onEnterFocusMode={vi.fn<() => void>()} canDelete={canDelete} />);
+  render(
+    <MenuBar
+      editor={editor}
+      onDelete={onDelete}
+      onEnterFocusMode={vi.fn<() => void>()}
+      typewriterMode={{ on: false, toggle: vi.fn<() => void>() }}
+      canDelete={canDelete}
+    />,
+  );
 
 const pressKey = (key: string) => fireEvent.keyDown(document.activeElement ?? document.body, { key });
 
@@ -193,16 +201,19 @@ it.each([
   }
 });
 
-it("keeps focus mode, download and delete in the More menu", () => {
+it("keeps the writing modes, download and delete in the More menu", () => {
   renderMenuBar();
 
-  const items = within(openMore()).getAllByRole("menuitem");
+  const menu = openMore();
+  const items = within(menu).getAllByRole("menuitem");
+  const typewriter = within(menu).getByRole("menuitemcheckbox", { name: "Typewriter mode" });
 
   expect(items).toHaveLength(3);
   expect(items[0]).toHaveAccessibleName("Focus mode");
   expect(items[0]).toHaveTextContent("Ctrl+Shift+F");
   expect(items[1]).toHaveAccessibleName("Download note as PDF");
   expect(items[2]).toHaveAccessibleName("Delete note");
+  expect(typewriter).toHaveTextContent("Ctrl+Alt+T");
   expect(screen.getByRole("button", { name: "Take screenshot" })).toBeVisible();
 });
 
@@ -234,12 +245,15 @@ it("moves through the More menu with the keyboard and closes on Escape", () => {
   pressKey("ArrowDown");
   const third = document.activeElement;
   pressKey("ArrowDown");
+  const fourth = document.activeElement;
+  pressKey("ArrowDown");
   const wrapped = document.activeElement;
   pressKey("Escape");
 
   expect(first).toHaveAccessibleName("Focus mode");
-  expect(second).toHaveAccessibleName("Download note as PDF");
-  expect(third).toHaveAccessibleName("Delete note");
+  expect(second).toHaveAccessibleName("Typewriter mode");
+  expect(third).toHaveAccessibleName("Download note as PDF");
+  expect(fourth).toHaveAccessibleName("Delete note");
   expect(wrapped).toBe(first);
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();
