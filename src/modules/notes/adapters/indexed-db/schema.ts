@@ -1,6 +1,15 @@
 import { deleteStores } from "@modules/database";
 import type { DBSchema, IDBPDatabase, UpgradeTransaction } from "@modules/database";
 import type { NoteContent } from "../../../rich-text";
+import {
+  attachmentIds,
+  attachmentSource,
+  inlineImageBlob,
+  isInlineImage,
+  replaceImageSources,
+} from "../../../rich-text";
+import type { Attachment } from "../../internal/attachments";
+import { isRecord } from "../../internal/codec";
 import { readVersionOne, versionOneKeys } from "../../internal/legacy";
 import type { Note, NotesEnvironment } from "../../internal/model";
 
@@ -16,19 +25,30 @@ export type NoteRow = {
   readonly updatedAt: number | null;
   readonly created?: string;
   readonly updated?: string;
+  /** The images that the note shows. The storage fills it on each write. The `byAttachment` index uses it. */
+  readonly attachmentIds: readonly string[];
 };
 
 export type MigrationRow = { readonly completedAt: number };
 
+export type AttachmentRow = Attachment;
+
+/** An attachment that no note used at the time `since`. */
+export type OrphanRow = { readonly since: number };
+
 export interface NotesDatabase extends DBSchema {
-  notes: { key: string; value: NoteRow };
+  notes: { key: string; value: NoteRow; indexes: { byAttachment: string } };
+  /** Images. Notes refer to them with the `src` `attachment:<id>`. */
+  attachments: { key: string; value: AttachmentRow };
+  /** Attachments that no note uses. Cleanup deletes them after the grace period. */
+  orphans: { key: string; value: OrphanRow };
   /** One-time imports that are complete. */
   migrations: { key: string; value: MigrationRow };
   /** The version-one collection. It is a read-only backup. Only a database from version one has this store. */
   state: { key: string; value: unknown };
 }
 
-export const notesDatabaseVersion = 2;
+export const notesDatabaseVersion = 3;
 
 /** Version one sent edits through the background worker. Its editor stores and inbox database are not used now. */
 export const retiredStores = ["editors", "replies"] as const;
@@ -48,7 +68,58 @@ export const toRow = (note: Note): NoteRow => ({
   updatedAt: note.updatedAt,
   ...(note.created === undefined ? {} : { created: note.created }),
   ...(note.updated === undefined ? {} : { updated: note.updated }),
+  attachmentIds: [...attachmentIds(note.noteContent)],
 });
+
+type AttachmentStore = { readonly put: (row: AttachmentRow) => Promise<unknown> };
+
+/**
+ * Move the inline images (base64 `data:` URLs) of note content to attachments. Each equal image is stored one time.
+ * An image that the code cannot decode stays inline. It still shows.
+ * The function is synchronous, and the writes go to `store`. Thus, a database upgrade can use it.
+ */
+export function createImageExtractor(store: AttachmentStore, environment: NotesEnvironment) {
+  const stored = new Map<string, string>();
+  const writes: Promise<unknown>[] = [];
+  const now = environment.now();
+
+  const extract = (src: string) => {
+    if (!isInlineImage(src)) return undefined;
+    const known = stored.get(src);
+    if (known) return known;
+    const blob = inlineImageBlob(src);
+    if (!blob) return undefined;
+    const id = environment.createId();
+    writes.push(store.put({ id, type: blob.type, size: blob.size, createdAt: now, blob }));
+    const source = attachmentSource(id);
+    stored.set(src, source);
+    return source;
+  };
+
+  return {
+    extract: (content: NoteContent) => replaceImageSources(content, extract),
+    written: () => Promise.all(writes),
+  };
+}
+
+const isNoteContent = (value: unknown): value is NoteContent =>
+  typeof value === "string" || (isRecord(value) && Array.isArray(value.content));
+
+/**
+ * Move the inline images of all stored notes to attachments, and fill the image list of each record.
+ * For a record that the code cannot read, the content stays unchanged, and the list contains each reference in it.
+ */
+async function indexAttachments(transaction: UpgradeTransaction<NotesDatabase>, environment: NotesEnvironment) {
+  const notes = transaction.objectStore("notes");
+  const images = createImageExtractor(transaction.objectStore("attachments"), environment);
+  const writes: Promise<unknown>[] = [];
+  for (const row of await notes.getAll()) {
+    const content: unknown = row.noteContent;
+    const next = { ...row, ...(isNoteContent(content) ? { noteContent: images.extract(content) } : {}) };
+    writes.push(notes.put({ ...next, attachmentIds: [...attachmentIds({ ...next, attachmentIds: [] })] }));
+  }
+  await Promise.all([...writes, images.written()]);
+}
 
 /**
  * Copy the version-one collection into one record for each note. Do not change `state`.
@@ -72,7 +143,8 @@ async function migrateVersionOne(transaction: UpgradeTransaction<NotesDatabase>,
 /**
  * Create the upgrade for the notes database. Use it in the application database definition.
  * The upgrade creates missing stores. Thus, an empty database from another tool also upgrades.
- * The upgrade deletes the version-one editor stores. It migrates data only if the `state` store exists.
+ * The upgrade deletes the version-one editor stores. It migrates the version-one data only if `state` exists.
+ * Then it moves inline images to attachments and indexes the images of each note.
  */
 export const upgradeNotesDatabase =
   (environment: NotesEnvironment) =>
@@ -83,7 +155,18 @@ export const upgradeNotesDatabase =
   ): Promise<void> | undefined => {
     const stores = database.objectStoreNames;
     deleteStores(database, retiredStores);
-    if (!stores.contains("notes")) database.createObjectStore("notes", { keyPath: "id" });
+    const notes = stores.contains("notes")
+      ? transaction.objectStore("notes")
+      : database.createObjectStore("notes", { keyPath: "id" });
+    if (!notes.indexNames.contains("byAttachment"))
+      notes.createIndex("byAttachment", "attachmentIds", { multiEntry: true });
     if (!stores.contains("migrations")) database.createObjectStore("migrations");
-    return previousVersion === 1 && stores.contains("state") ? migrateVersionOne(transaction, environment) : undefined;
+    if (!stores.contains("attachments")) database.createObjectStore("attachments", { keyPath: "id" });
+    if (!stores.contains("orphans")) database.createObjectStore("orphans");
+    if (previousVersion === 0 || previousVersion >= 3) return undefined;
+    const fromVersionOne = previousVersion === 1 && stores.contains("state");
+    return (async () => {
+      if (fromVersionOne) await migrateVersionOne(transaction, environment);
+      await indexAttachments(transaction, environment);
+    })();
   };

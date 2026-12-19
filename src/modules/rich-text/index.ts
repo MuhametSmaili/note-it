@@ -1,15 +1,32 @@
 import { getSchema } from "@tiptap/core";
-import type { JSONContent } from "@tiptap/core";
+import type { JSONContent, NodeViewRenderer } from "@tiptap/core";
 import Image from "@tiptap/extension-image";
 import StarterKit from "@tiptap/starter-kit";
+
+export {
+  attachmentIdOf,
+  attachmentIds,
+  attachmentSource,
+  inlineImageBlob,
+  isInlineImage,
+  replaceImageSources,
+} from "./internal/images";
 
 /** The supported editor content. Strings contain unchanged legacy HTML. */
 export type NoteContent = JSONContent | string;
 
+export type EditorExtensionOptions = {
+  /** Shows each image. A view uses it to load stored attachments. The document does not change. */
+  readonly imageView?: NodeViewRenderer;
+};
+
 /** Create the editor extensions. Use them to edit, to show previews and to validate content. */
-export const createEditorExtensions = () => [
+export const createEditorExtensions = ({ imageView }: EditorExtensionOptions = {}) => [
   StarterKit,
-  Image.configure({ allowBase64: true, HTMLAttributes: { class: "block mx-auto" } }),
+  (imageView ? Image.extend({ addNodeView: () => imageView }) : Image).configure({
+    allowBase64: true,
+    HTMLAttributes: { class: "block mx-auto" },
+  }),
 ];
 
 const schema = getSchema(createEditorExtensions());

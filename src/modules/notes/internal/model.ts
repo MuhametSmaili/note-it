@@ -69,6 +69,15 @@ export type NotesService = {
   deleteNote: (noteId: string, expectedRevision: number) => Promise<void>;
   /** Start an editor session. When the session creates a note, that note becomes the selected note. */
   edit: (target: EditTarget) => NoteEditorSession;
+  readonly attachments: NoteAttachments;
+};
+
+/** The images of notes. A document refers to an image with the `src` that `add` returns. */
+export type NoteAttachments = {
+  /** Store an image and return its `src`. If no saved note uses the image, cleanup deletes it later. */
+  add: (image: Blob) => Promise<string>;
+  /** Read the image of an `attachment:` `src`. Resolve `undefined` for other sources and for deleted images. */
+  read: (src: string) => Promise<Blob | undefined>;
 };
 
 export class NotesConflictError extends Error {

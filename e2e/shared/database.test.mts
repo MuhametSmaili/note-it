@@ -42,11 +42,29 @@ beforeAll(async () => {
   ]);
 });
 
-const versionTwo = (name: string) => `
+const currentVersion = (name: string) => `
   const { createDatabase } = globalThis.databaseUnderTest;
-  const { upgradeNotesDatabase } = globalThis.notesStorageUnderTest;
-  const environment = { createId: () => 'created-id', now: () => 1800000000000 };
-  const database = createDatabase({ name: ${JSON.stringify(name)}, version: 2, upgrade: upgradeNotesDatabase(environment) });
+  const { notesDatabaseVersion, upgradeNotesDatabase } = globalThis.notesStorageUnderTest;
+  let sequence = 0;
+  const environment = { createId: () => 'created-' + ++sequence, now: () => 1800000000000 };
+  const database = createDatabase({
+    name: ${JSON.stringify(name)}, version: notesDatabaseVersion, upgrade: upgradeNotesDatabase(environment),
+  });
+`;
+
+const pngDataUrl = "data:image/png;base64,iVBORw==";
+const gifDataUrl = "data:image/gif;base64,R0lGOA==";
+const withImage = (text: string, src: string) => ({
+  type: "doc",
+  content: [...paragraph(text).content, { type: "image", attrs: { src } }],
+});
+
+/** Read the stored attachments in a form that can leave the page. */
+const readAttachments = `
+  const describe = async (row) => ({
+    id: row.id, type: row.type, size: row.size, createdAt: row.createdAt,
+    bytes: [...new Uint8Array(await row.blob.arrayBuffer())],
+  });
 `;
 
 const paragraph = (text: string) => ({
@@ -181,7 +199,7 @@ describe.each([
     const result = await browser.evaluate(
       page,
       `
-      ${versionTwo("version-one")}
+      ${currentVersion("version-one")}
       const migrated = await database.read(['notes', 'state', 'migrations'], async tx => ({
         notes: await tx.objectStore('notes').getAll(),
         state: await tx.objectStore('state').get('noteIt.notes'),
@@ -200,8 +218,8 @@ describe.each([
 
     expect(result).toEqual({
       notes: [
-        { ...versionOneNote, sortKey: 0 },
-        { ...versionOneNote, id: "b", title: "Other", isFavorite: false, sortKey: 1 },
+        { ...versionOneNote, sortKey: 0, attachmentIds: [] },
+        { ...versionOneNote, id: "b", title: "Other", isFavorite: false, sortKey: 1, attachmentIds: [] },
         {
           id: "draft",
           title: "Unsaved",
@@ -211,10 +229,11 @@ describe.each([
           sortKey: 1_800_000_000_000,
           createdAt: 1_800_000_000_000,
           updatedAt: 1_800_000_000_000,
+          attachmentIds: [],
         },
       ],
       state: envelope,
-      stores: ["migrations", "notes", "state"],
+      stores: ["attachments", "migrations", "notes", "orphans", "state"],
       imported: { completedAt: 1_800_000_000_000 },
     });
     expect(browser.failures).toEqual([]);
@@ -227,7 +246,7 @@ describe.each([
     const result = await browser.evaluate(
       page,
       `
-      ${versionTwo("version-one-invalid")}
+      ${currentVersion("version-one-invalid")}
       let error;
       try { await database.read(['notes'], tx => tx.objectStore('notes').count()); }
       catch (failure) { error = failure.message; }
@@ -250,6 +269,233 @@ describe.each([
       error: "This note data version is not supported. Stored data was kept.",
       version: 1,
       stored: future,
+    });
+    expect(browser.failures).toEqual([]);
+  });
+
+  it("moves the inline images of a version-two database to attachments", async () => {
+    const notes = [
+      { ...versionOneNote, id: "json", sortKey: 0, noteContent: withImage("Receipt", pngDataUrl) },
+      {
+        ...versionOneNote,
+        id: "html",
+        sortKey: 1,
+        noteContent: `<p>Old</p><img src="${pngDataUrl}"><img alt="x" src='${gifDataUrl}'>`,
+      },
+      { ...versionOneNote, id: "broken-image", sortKey: 2, noteContent: withImage("Bad", "data:image/png;base64,%%") },
+      { id: "unreadable", noteContent: 42, extra: "attachment:kept-by-damaged" },
+    ];
+    await browser.evaluate(
+      page,
+      `
+      const opening = indexedDB.open('version-two', 2);
+      opening.onupgradeneeded = () => {
+        const db = opening.result;
+        const store = db.createObjectStore('notes', { keyPath: 'id' });
+        db.createObjectStore('migrations').put({ completedAt: 1 }, 'legacy-storage');
+        for (const note of ${JSON.stringify(notes)}) store.put(note);
+      };
+      const db = await new Promise((resolve, reject) => {
+        opening.onsuccess = () => resolve(opening.result);
+        opening.onerror = () => reject(opening.error);
+      });
+      db.close();
+    `,
+    );
+
+    const result = await browser.evaluate(
+      page,
+      `
+      ${currentVersion("version-two")}
+      ${readAttachments}
+      const stored = await database.read(['notes', 'attachments', 'orphans'], async tx => ({
+        notes: Object.fromEntries((await tx.objectStore('notes').getAll())
+          .map(row => [row.id, { content: row.noteContent, images: row.attachmentIds }])),
+        attachments: await tx.objectStore('attachments').getAll(),
+        orphans: await tx.objectStore('orphans').count(),
+      }));
+      return { ...stored, attachments: await Promise.all(stored.attachments.map(describe)) };
+    `,
+    );
+
+    expect(result).toEqual({
+      notes: {
+        json: { content: withImage("Receipt", "attachment:created-1"), images: ["created-1"] },
+        html: {
+          content: `<p>Old</p><img src="attachment:created-1"><img alt="x" src='attachment:created-2'>`,
+          images: ["created-1", "created-2"],
+        },
+        "broken-image": { content: withImage("Bad", "data:image/png;base64,%%"), images: [] },
+        unreadable: { content: 42, images: ["kept-by-damaged"] },
+      },
+      attachments: [
+        { id: "created-1", type: "image/png", size: 4, createdAt: 1_800_000_000_000, bytes: [137, 80, 78, 71] },
+        { id: "created-2", type: "image/gif", size: 4, createdAt: 1_800_000_000_000, bytes: [71, 73, 70, 56] },
+      ],
+      orphans: 0,
+    });
+    expect(browser.failures).toEqual([]);
+  });
+
+  it("finds the notes that use an image through the index when it cleans up", async () => {
+    const result = await browser.evaluate(
+      page,
+      `
+      const { createDatabase } = globalThis.databaseUnderTest;
+      const { createIndexedDbNotes, notesDatabaseVersion, upgradeNotesDatabase } = globalThis.notesStorageUnderTest;
+      const { attachmentGracePeriod, createNotesService } = globalThis.notesUnderTest;
+      let sequence = 0;
+      let clock = 1800000000000;
+      const environment = { createId: () => 'id-' + ++sequence, now: () => clock };
+      const database = createDatabase({
+        name: 'image-index', version: notesDatabaseVersion, upgrade: upgradeNotesDatabase(environment),
+      });
+      const repository = createIndexedDbNotes(database, { environment, readLegacy: async () => ({}) });
+      const selectedNote = { get: async () => undefined, set: async () => undefined };
+      const notes = createNotesService({ repository, selectedNote, environment });
+      const png = () => new Blob([new Uint8Array([1])], { type: 'image/png' });
+      const withImages = (...sources) => ({
+        type: 'doc',
+        content: [
+          { type: 'paragraph', content: [{ type: 'text', text: 'Note' }] },
+          ...sources.map(src => ({ type: 'image', attrs: { src } })),
+        ],
+      });
+      const stored = () => database.read(['attachments', 'notes'], async tx => ({
+        attachments: (await tx.objectStore('attachments').getAllKeys()).toSorted(),
+        users: await tx.objectStore('notes').index('byAttachment').getAllKeys('id-1'),
+      }));
+
+      const shared = await notes.attachments.add(png());
+      const removed = await notes.attachments.add(png());
+      const original = await notes.createNote(withImages(shared, removed));
+      const copy = await notes.createNote(withImages(shared));
+      const indexed = await stored();
+      await notes.deleteNote(original.id, original.revision);
+      const afterDelete = await stored();
+      await notes.attachments.add(png());
+      clock += attachmentGracePeriod;
+      await repository.collectAttachments();
+      const afterCleanup = await stored();
+      return { indexed, afterDelete, afterCleanup, copy: copy.id };
+    `,
+    );
+
+    expect(result).toEqual({
+      indexed: { attachments: ["id-1", "id-2"], users: ["id-3", "id-4"] },
+      afterDelete: { attachments: ["id-1"], users: ["id-4"] },
+      afterCleanup: { attachments: ["id-1"], users: ["id-4"] },
+      copy: "id-4",
+    });
+    expect(browser.failures).toEqual([]);
+  });
+
+  it("does not import extension storage when cleanup runs before the first view opens", async () => {
+    const result = await browser.evaluate(
+      page,
+      `
+      const { createDatabase } = globalThis.databaseUnderTest;
+      const { createIndexedDbNotes, notesDatabaseVersion, upgradeNotesDatabase } = globalThis.notesStorageUnderTest;
+      const environment = { createId: () => 'id', now: () => 1800000000000 };
+      const database = createDatabase({
+        name: 'cleanup-first', version: notesDatabaseVersion, upgrade: upgradeNotesDatabase(environment),
+      });
+      let reads = 0;
+      const readLegacy = async () => { reads++; return {}; };
+      const repository = createIndexedDbNotes(database, { environment, readLegacy });
+
+      await repository.collectAttachments();
+      const imported = await database.read(['migrations'], tx => tx.objectStore('migrations').count());
+      return { reads, imported };
+    `,
+    );
+
+    expect(result).toEqual({ reads: 0, imported: 0 });
+    expect(browser.failures).toEqual([]);
+  });
+
+  it("stores pasted images separately and deletes them with their note", async () => {
+    const result = await browser.evaluate(
+      page,
+      `
+      const { createDatabase } = globalThis.databaseUnderTest;
+      const { createIndexedDbNotes, notesDatabaseVersion, upgradeNotesDatabase } = globalThis.notesStorageUnderTest;
+      const { createNotesService } = globalThis.notesUnderTest;
+      let sequence = 0;
+      const environment = { createId: () => 'id-' + ++sequence, now: () => 1800000000000 };
+      const database = createDatabase({
+        name: 'attachments', version: notesDatabaseVersion, upgrade: upgradeNotesDatabase(environment),
+      });
+      const repository = createIndexedDbNotes(database, { environment, readLegacy: async () => ({}) });
+      const selectedNote = { get: async () => undefined, set: async () => undefined };
+      const notes = createNotesService({ repository, selectedNote, environment });
+      const count = () => database.read(['attachments', 'orphans'], async tx => ({
+        attachments: await tx.objectStore('attachments').count(),
+        orphans: await tx.objectStore('orphans').count(),
+      }));
+
+      const src = await notes.attachments.add(new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }));
+      const pasted = await count();
+      const doc = ${JSON.stringify(withImage("Receipt", "SRC"))};
+      doc.content[1].attrs.src = src;
+      const target = await notes.edit({ noteId: null, revision: 0 }).update(doc);
+      const saved = await count();
+      const image = await notes.attachments.read(src);
+      const bytes = [...new Uint8Array(await image.arrayBuffer())];
+      await notes.deleteNote(target.noteId, target.revision);
+      const deleted = await count();
+      return { src, pasted, saved, bytes, type: image.type, deleted };
+    `,
+    );
+
+    expect(result).toEqual({
+      src: "attachment:id-1",
+      pasted: { attachments: 1, orphans: 1 },
+      saved: { attachments: 1, orphans: 0 },
+      bytes: [1, 2, 3],
+      type: "image/png",
+      deleted: { attachments: 0, orphans: 0 },
+    });
+    expect(browser.failures).toEqual([]);
+  });
+
+  it("moves the inline images of notes imported from extension storage to attachments", async () => {
+    const legacy = {
+      "noteIt.notes": {
+        schemaVersion: 1,
+        revision: 1,
+        draft: {
+          id: "draft",
+          revision: 0,
+          noteId: null,
+          baseRevision: null,
+          noteContent: { type: "doc", content: [{ type: "paragraph" }] },
+        },
+        notes: [{ ...versionOneNote, noteContent: withImage("Old", pngDataUrl) }],
+      },
+    };
+    const result = await browser.evaluate(
+      page,
+      `
+      const { createDatabase } = globalThis.databaseUnderTest;
+      const { createIndexedDbNotes, notesDatabaseVersion, upgradeNotesDatabase } = globalThis.notesStorageUnderTest;
+      let sequence = 0;
+      const environment = { createId: () => 'id-' + ++sequence, now: () => 1800000000000 };
+      const database = createDatabase({
+        name: 'legacy-images', version: notesDatabaseVersion, upgrade: upgradeNotesDatabase(environment),
+      });
+      const legacy = ${JSON.stringify(legacy)};
+      const repository = createIndexedDbNotes(database, { environment, readLegacy: async () => legacy });
+      ${readAttachments}
+      const { notes } = await repository.list();
+      const rows = await database.read(['attachments'], tx => tx.objectStore('attachments').getAll());
+      return { content: notes[0].noteContent, attachments: await Promise.all(rows.map(describe)) };
+    `,
+    );
+
+    expect(result).toEqual({
+      content: withImage("Old", "attachment:id-1"),
+      attachments: [{ id: "id-1", type: "image/png", size: 4, createdAt: 1_800_000_000_000, bytes: [137, 80, 78, 71] }],
     });
     expect(browser.failures).toEqual([]);
   });

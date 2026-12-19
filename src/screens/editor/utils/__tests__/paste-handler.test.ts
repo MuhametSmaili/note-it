@@ -2,11 +2,19 @@ import Image from "@tiptap/extension-image";
 import { Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { fireEvent, waitFor } from "@testing-library/react";
-import { paste } from "../paste-handler";
+import { createPasteHandler } from "../paste-handler";
 
 let editor: Editor;
+let stored: Blob[];
+const addImage = vi.fn<(image: Blob) => Promise<string>>();
+const paste = createPasteHandler(addImage);
 
 beforeEach(() => {
+  stored = [];
+  addImage.mockImplementation(async (image) => {
+    stored.push(image);
+    return `attachment:image-${stored.length}`;
+  });
   editor = new Editor({ extensions: [StarterKit, Image] });
 });
 
@@ -34,29 +42,42 @@ describe("image paste handler", () => {
     expect(dispatchPaste([file])).toEqual({ handled: false, defaultPrevented: false });
   });
 
-  it("inserts a pasted image and prevents the default paste", async () => {
+  it("stores a pasted image and inserts a reference to it", async () => {
     const file = new File(["image"], "note.png", { type: "image/png" });
-    expect(dispatchPaste([file])).toEqual({ handled: true, defaultPrevented: true });
 
-    await waitFor(() => {
-      const image = editor.view.dom.querySelector("img");
-      expect(image?.src).toBe("data:image/png;base64,aW1hZ2U=");
-    });
+    const result = dispatchPaste([file]);
+
+    expect(result).toEqual({ handled: true, defaultPrevented: true });
+    await waitFor(() => expect(editor.view.dom.querySelector("img")?.getAttribute("src")).toBe("attachment:image-1"));
+    expect(stored).toEqual([file]);
   });
 
-  it("reads multiple images independently without reusing a busy FileReader", async () => {
+  it("stores each pasted image separately and keeps their order", async () => {
     const files = [
       new File(["first"], "first.png", { type: "image/png" }),
       new File(["second"], "second.jpg", { type: "image/jpeg" }),
     ];
-    expect(dispatchPaste(files)).toEqual({ handled: true, defaultPrevented: true });
 
-    await waitFor(() => {
-      expect(Array.from(editor.view.dom.querySelectorAll("img"), (image) => image.src)).toEqual([
-        "data:image/png;base64,Zmlyc3Q=",
-        "data:image/jpeg;base64,c2Vjb25k",
-      ]);
-    });
+    dispatchPaste(files);
+
+    await waitFor(() =>
+      expect(Array.from(editor.view.dom.querySelectorAll("img"), (image) => image.getAttribute("src"))).toEqual([
+        "attachment:image-1",
+        "attachment:image-2",
+      ]),
+    );
+    expect(stored).toEqual(files);
+  });
+
+  it("inserts nothing when the image cannot be stored", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    addImage.mockRejectedValueOnce(new Error("Disk full"));
+    const file = new File(["image"], "note.png", { type: "image/png" });
+
+    dispatchPaste([file]);
+
+    await waitFor(() => expect(error).toHaveBeenCalledWith("Could not paste images:", expect.any(Error)));
+    expect(editor.view.dom.querySelector("img")).toBeNull();
   });
 
   it("replaces selected text with the pasted images", async () => {

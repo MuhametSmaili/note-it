@@ -37,13 +37,16 @@ async function downloadPdf(content: string, lineSpacing: number) {
     .download("note-it.pdf");
 }
 
-export const useDownloadNote = (editor: Editor) => {
+const keepImages = async (html: string) => html;
+
+export const useDownloadNote = (editor: Editor, embedImages = keepImages) => {
   const [isDownloading, setIsDownloading] = useState(false);
   const { lineSpacing } = useEditorAppearance();
 
   const download = () => {
     setIsDownloading(true);
-    downloadPdf(editor.getHTML(), lineSpacing)
+    embedImages(editor.getHTML())
+      .then((html) => downloadPdf(html, lineSpacing))
       .catch((error: unknown) => console.error("Cannot download PDF:", error))
       .finally(() => setIsDownloading(false));
   };
