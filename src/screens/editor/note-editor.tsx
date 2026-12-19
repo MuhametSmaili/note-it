@@ -12,6 +12,8 @@ import { ExitFocusButton } from "./components/focus-mode/exit-focus-button";
 import { useFocusMode } from "./components/focus-mode/use-focus-mode.hook";
 import { MenuBar } from "./components/menu-bar/menu-bar";
 import { SlashCommands } from "./components/slash-command/slash-command";
+import { centerCaretInTypewriterMode } from "./components/typewriter-mode/center-caret";
+import { useTypewriterMode } from "./components/typewriter-mode/use-typewriter-mode.hook";
 import { useNoteEditing } from "./hooks/use-note-editing.hook";
 import { createPasteHandler } from "./utils/paste-handler";
 
@@ -48,11 +50,14 @@ function NoteEditorView({ note, autofocus, onDeleted }: NoteEditorViewProps) {
       },
       scrollMargin: caretGap,
       scrollThreshold: caretGap,
+      handleScrollToSelection: centerCaretInTypewriterMode,
     },
     onUpdate: ({ editor: updatedEditor }) => editing.save(updatedEditor.getJSON()),
   });
 
-  const setFocusMode = useFocusMode(editor, !confirmingDelete);
+  const shortcutsEnabled = !confirmingDelete;
+  const setFocusMode = useFocusMode(editor, shortcutsEnabled);
+  const typewriterMode = useTypewriterMode(editor, shortcutsEnabled);
 
   const isEmpty = useEditorState({ editor, selector: ({ editor: current }) => current?.isEmpty ?? true });
 
@@ -89,6 +94,7 @@ function NoteEditorView({ note, autofocus, onDeleted }: NoteEditorViewProps) {
           editor={editor}
           onDelete={() => setConfirmingDelete(true)}
           onEnterFocusMode={() => setFocusMode(true)}
+          typewriterMode={typewriterMode}
           canDelete={editing.noteId !== null || !isEmpty}
           embedImages={images.embedImages}
         />
@@ -101,7 +107,12 @@ function NoteEditorView({ note, autofocus, onDeleted }: NoteEditorViewProps) {
         </div>
       ) : null}
       {editing.feedback?.kind === "success" ? <output>{editing.feedback.message}</output> : null}
-      <EditorContent editor={editor} className="note-editor text-body" style={editorStyle} />
+      <EditorContent
+        editor={editor}
+        className="note-editor text-body"
+        data-typewriter={typewriterMode.on || undefined}
+        style={editorStyle}
+      />
       {focusMode ? <ExitFocusButton onExit={() => setFocusMode(false)} /> : null}
     </div>
   );
