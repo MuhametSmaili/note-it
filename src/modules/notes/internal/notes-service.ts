@@ -96,10 +96,8 @@ function applyFavorite(current: Note | undefined, value: boolean): Note {
 
 const recency = (note: Note) => note.updatedAt ?? Number.NEGATIVE_INFINITY;
 
-function chooseNote(notes: readonly Note[], selected: string | null | undefined): Note | undefined {
-  if (selected === null) return undefined;
-  const remembered = notes.find((note) => note.id === selected);
-  if (remembered) return remembered;
+/** The most recently updated note. The editor opens it when no note is selected or the selected note was deleted. */
+function latestNote(notes: readonly Note[]): Note | undefined {
   return notes.reduce<Note | undefined>(
     (latest, note) =>
       !latest || recency(note) > recency(latest) || (recency(note) === recency(latest) && note.sortKey > latest.sortKey)
@@ -337,8 +335,11 @@ export function createNotesService(dependencies: NotesServiceDependencies): Note
     subscribe: live.subscribe,
 
     noteToOpen: async () => {
-      const [state, selected] = await Promise.all([live.load(), selectedNote.get()]);
-      return chooseNote(state.notes, selected);
+      const selected = await selectedNote.get();
+      if (selected === null) return undefined;
+      const remembered = selected === undefined ? undefined : await repository.get(selected);
+      if (remembered) return freeze(remembered);
+      return latestNote((await live.load()).notes);
     },
 
     selectNote: (noteId) => selectedNote.set(noteId),

@@ -413,6 +413,24 @@ describe("opening notes", () => {
     expect(opened?.id).toBe("old");
   });
 
+  it("reads only the selected note, not the whole list", async () => {
+    const storage = notesByDate();
+    const repository = storage.repository();
+    const list = vi.spyOn(repository, "list");
+    const notes = createNotesService({
+      repository,
+      selectedNote: storage.selectedNote,
+      environment: storage.environment,
+    });
+    await notes.selectNote("old");
+
+    const opened = await notes.noteToOpen();
+
+    expect(opened?.id).toBe("old");
+    expect(Object.isFrozen(opened?.noteContent)).toBe(true);
+    expect(list).not.toHaveBeenCalled();
+  });
+
   it("opens the most recently updated note when the selected note was deleted", async () => {
     const storage = notesByDate();
     const notes = storage.connect();
