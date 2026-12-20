@@ -454,3 +454,17 @@ describe("opening notes", () => {
     expect((await notes.noteToOpen())?.title).toBe("Created");
   });
 });
+
+describe("content copies", () => {
+  it("keeps a saved note apart from the document that the editor goes on changing", async () => {
+    const notes = memoryStorage().connect();
+    const text = { type: "text", text: "Saved text" };
+    const editorDocument = { type: "doc", content: [{ type: "paragraph", content: [text] }] };
+
+    const created = await notes.createNote(editorDocument);
+    text.text = "Changed later";
+
+    expect(created.noteContent).toEqual(document("Saved text"));
+    expect(Object.isFrozen(editorDocument)).toBe(false);
+  });
+});

@@ -78,19 +78,25 @@ const isNode = (value: unknown, depth = 0): value is JSONContent => {
   );
 };
 
-/** Validate content. Do not change HTML, document nodes, marks or attributes. */
+/**
+ * Validate stored content and return the same value. Do not change HTML, document nodes, marks or attributes.
+ * Storage returns a new copy on each read, so the caller already owns the value and no copy is made.
+ */
 export function readNoteContent(value: unknown): NoteContent {
   if (typeof value === "string") return value;
   if (!isNode(value) || value.type !== "doc") throw new Error("The note contains an invalid document.");
   schema.nodeFromJSON(value).check();
-  return structuredClone(value);
+  return value;
 }
 
-/** Validate a new editor write. Accept legacy HTML only when you read stored data. */
+/**
+ * Validate a new editor write and return a copy. The editor keeps its own document, and the saved note is frozen,
+ * so they must not share objects. Accept legacy HTML only when you read stored data.
+ */
 export function readEditorDocument(value: unknown): JSONContent {
   const content = readNoteContent(value);
   if (typeof content === "string") throw new Error("New edits must contain an editor document.");
-  return content;
+  return structuredClone(content);
 }
 
 /** Return the first line of text. Use a fallback name for a document with only images or no content. */
