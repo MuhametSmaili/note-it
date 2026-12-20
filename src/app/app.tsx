@@ -8,9 +8,9 @@ import { Settings } from "@screens/settings/settings";
 import NoteEditor from "@screens/editor/note-editor";
 import { useTheme } from "@hooks/use-theme.hook";
 import { platform } from "@platform/extension";
+import Collections from "@screens/collections/collections";
+import Ocr from "@screens/ocr/ocr";
 import { useTab } from "./providers/active-tab.provider";
-const Collections = React.lazy(() => import("@screens/collections/collections"));
-const Ocr = React.lazy(() => import("@screens/ocr/ocr"));
 
 const inPopup = platform.views.isPopup(window);
 

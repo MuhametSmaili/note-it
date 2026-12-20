@@ -218,8 +218,16 @@ describe.each([
 
     expect(result).toEqual({
       notes: [
-        { ...versionOneNote, sortKey: 0, attachmentIds: [] },
-        { ...versionOneNote, id: "b", title: "Other", isFavorite: false, sortKey: 1, attachmentIds: [] },
+        { ...versionOneNote, sortKey: 0, attachmentIds: [], folderId: null },
+        {
+          ...versionOneNote,
+          id: "b",
+          title: "Other",
+          isFavorite: false,
+          sortKey: 1,
+          attachmentIds: [],
+          folderId: null,
+        },
         {
           id: "draft",
           title: "Unsaved",
@@ -230,10 +238,11 @@ describe.each([
           createdAt: 1_800_000_000_000,
           updatedAt: 1_800_000_000_000,
           attachmentIds: [],
+          folderId: null,
         },
       ],
       state: envelope,
-      stores: ["attachments", "migrations", "notes", "orphans", "state"],
+      stores: ["attachments", "folders", "migrations", "notes", "orphans", "state"],
       imported: { completedAt: 1_800_000_000_000 },
     });
     expect(browser.failures).toEqual([]);
@@ -333,6 +342,135 @@ describe.each([
         { id: "created-2", type: "image/gif", size: 4, createdAt: 1_800_000_000_000, bytes: [71, 73, 70, 56] },
       ],
       orphans: 0,
+    });
+    expect(browser.failures).toEqual([]);
+  });
+
+  it("adds folders to a version-three database without rewriting its notes", async () => {
+    const rows = [
+      { ...versionOneNote, sortKey: 0, attachmentIds: [] },
+      { ...versionOneNote, id: "b", sortKey: 1, attachmentIds: ["image"] },
+      { id: "unreadable", noteContent: 42 },
+    ];
+    await browser.evaluate(
+      page,
+      `
+      const opening = indexedDB.open('version-three', 3);
+      opening.onupgradeneeded = () => {
+        const db = opening.result;
+        const notes = db.createObjectStore('notes', { keyPath: 'id' });
+        notes.createIndex('byAttachment', 'attachmentIds', { multiEntry: true });
+        db.createObjectStore('migrations').put({ completedAt: 1 }, 'legacy-storage');
+        db.createObjectStore('attachments', { keyPath: 'id' });
+        db.createObjectStore('orphans');
+        for (const row of ${JSON.stringify(rows)}) notes.put(row);
+      };
+      const db = await new Promise((resolve, reject) => {
+        opening.onsuccess = () => resolve(opening.result);
+        opening.onerror = () => reject(opening.error);
+      });
+      db.close();
+    `,
+    );
+
+    const result = await browser.evaluate(
+      page,
+      `
+      ${currentVersion("version-three")}
+      const { createIndexedDbNotes } = globalThis.notesStorageUnderTest;
+      const stored = await database.read(['notes', 'folders'], async tx => ({
+        rows: await tx.objectStore('notes').getAll(),
+        indexes: [...tx.objectStore('notes').indexNames],
+        filed: await tx.objectStore('notes').index('byFolder').count(),
+        folders: await tx.objectStore('folders').count(),
+      }));
+      const repository = createIndexedDbNotes(database, { environment, readLegacy: async () => ({}) });
+      const list = await repository.list();
+      return {
+        ...stored,
+        folderIds: list.notes.map(note => note.folderId),
+        unreadable: list.unreadable,
+      };
+    `,
+    );
+
+    expect(result).toEqual({
+      rows,
+      indexes: ["byAttachment", "byFolder"],
+      filed: 0,
+      folders: 0,
+      folderIds: [null, null],
+      unreadable: ["unreadable"],
+    });
+    expect(browser.failures).toEqual([]);
+  });
+
+  it("moves notes and deletes folders through the folder index", async () => {
+    const result = await browser.evaluate(
+      page,
+      `
+      const { createDatabase } = globalThis.databaseUnderTest;
+      const { createIndexedDbNotes, notesDatabaseVersion, upgradeNotesDatabase } = globalThis.notesStorageUnderTest;
+      const { createNotesService } = globalThis.notesUnderTest;
+      let sequence = 0;
+      const environment = { createId: () => 'id-' + ++sequence, now: () => 1800000000000 };
+      const database = createDatabase({
+        name: 'folders', version: notesDatabaseVersion, upgrade: upgradeNotesDatabase(environment),
+      });
+      const repository = createIndexedDbNotes(database, { environment, readLegacy: async () => ({}) });
+      const selectedNote = { get: async () => undefined, set: async () => undefined };
+      const notes = createNotesService({ repository, selectedNote, environment });
+      const notices = [];
+      const channel = new BroadcastChannel('note-it:notes');
+      channel.onmessage = (event) => notices.push(event.data);
+      const settle = () => new Promise(resolve => setTimeout(resolve, 50));
+      const filed = (folderId) =>
+        database.read(['notes'], tx => tx.objectStore('notes').index('byFolder').getAllKeys(folderId));
+
+      const a = await notes.createNote(${JSON.stringify(paragraph("A"))});
+      const b = await notes.createNote(${JSON.stringify(paragraph("B"))});
+      const c = await notes.createNote(${JSON.stringify(paragraph("C"))});
+      const folder = await notes.folders.create('Work');
+      await settle();
+      notices.length = 0;
+
+      let rejected;
+      try { await notes.moveNotes([a.id], 'missing'); } catch (error) { rejected = error.message; }
+      await notes.moveNotes([a.id, b.id], folder.id);
+      const inFolder = await filed(folder.id);
+      const moved = (await notes.list()).notes.map(note => [note.id, note.folderId, note.revision]);
+      await settle();
+      const moveNotices = notices.splice(0);
+
+      await notes.folders.remove(folder.id);
+      await settle();
+      const afterRemove = {
+        inFolder: await filed(folder.id),
+        folders: (await notes.list()).folders,
+        folderIds: (await notes.list()).notes.map(note => note.folderId),
+        notices: notices.splice(0),
+      };
+      channel.close();
+      return { rejected, inFolder, moved, moveNotices, afterRemove, c: c.id };
+    `,
+    );
+
+    expect(result).toEqual({
+      rejected: "This folder no longer exists.",
+      inFolder: ["id-1", "id-2"],
+      moved: [
+        ["id-1", "id-4", 0],
+        ["id-2", "id-4", 0],
+        ["id-3", null, 0],
+      ],
+      moveNotices: [{ kind: "notes", ids: ["id-1", "id-2"], folders: false }],
+      afterRemove: {
+        inFolder: [],
+        folders: [],
+        folderIds: [null, null, null],
+        notices: [{ kind: "notes", ids: ["id-1", "id-2"], folders: true }],
+      },
+      c: "id-3",
     });
     expect(browser.failures).toEqual([]);
   });
@@ -550,6 +688,7 @@ describe.each([
           sortKey: 1_800_000_000_000,
           createdAt: 1_800_000_000_000,
           updatedAt: 1_800_000_000_000,
+          folderId: null,
         },
       ],
       favorite: expect.objectContaining({ id: "id-1", isFavorite: true, revision: 1 }),

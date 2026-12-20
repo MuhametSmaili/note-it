@@ -1,15 +1,19 @@
 import { attachmentIdOf, attachmentSource, hasNoteContent, noteTitle, readEditorDocument } from "../../rich-text";
 import type { JSONContent } from "@tiptap/core";
 import { readAttachmentBlob } from "./attachments";
-import { byCollectionOrder } from "./codec";
+import { byCollectionOrder, readId } from "./codec";
+import { createFolder, folderForRole, readFolderName, renameFolder } from "./folders";
 import type {
   EditTarget,
+  FolderRole,
   Note,
   NoteAttachments,
   NoteEditorSession,
+  NoteFolders,
   NotesEnvironment,
   NotesService,
   NotesSnapshot,
+  NotesState,
 } from "./model";
 import { NotesConflictError } from "./model";
 import type { NotesChange, NotesRepository } from "./repository";
@@ -57,6 +61,7 @@ function createNote(
     sortKey: now,
     createdAt: now,
     updatedAt: now,
+    folderId: null,
   } satisfies Note;
 }
 
@@ -91,10 +96,8 @@ function applyFavorite(current: Note | undefined, value: boolean): Note {
 
 const recency = (note: Note) => note.updatedAt ?? Number.NEGATIVE_INFINITY;
 
-function chooseNote(notes: readonly Note[], selected: string | null | undefined): Note | undefined {
-  if (selected === null) return undefined;
-  const remembered = notes.find((note) => note.id === selected);
-  if (remembered) return remembered;
+/** The most recently updated note. The editor opens it when no note is selected or the selected note was deleted. */
+function latestNote(notes: readonly Note[]): Note | undefined {
   return notes.reduce<Note | undefined>(
     (latest, note) =>
       !latest || recency(note) > recency(latest) || (recency(note) === recency(latest) && note.sortKey > latest.sortKey)
@@ -116,12 +119,20 @@ const freeze = <T>(value: T): T => {
 
 const errorFrom = (error: unknown) => (error instanceof Error ? error : new Error("Cannot access notes."));
 
-const unreadableError = (ids: readonly string[]) =>
-  ids.length === 0 ? null : new Error(`${ids.length} stored note(s) cannot be read. They were kept unchanged.`);
+function unreadableError(list: {
+  readonly unreadable: readonly string[];
+  readonly unreadableFolders: readonly string[];
+}) {
+  const parts = [
+    ...(list.unreadable.length === 0 ? [] : [`${list.unreadable.length} stored note(s)`]),
+    ...(list.unreadableFolders.length === 0 ? [] : [`${list.unreadableFolders.length} stored folder(s)`]),
+  ];
+  return parts.length === 0 ? null : new Error(`${parts.join(" and ")} cannot be read. They were kept unchanged.`);
+}
 
 /**
- * Loads run one at a time and read only committed data. `reflect` reloads the notes that this view changed.
- * Thus, the snapshot shows them before the change notice comes.
+ * Loads run one at a time and read only committed data. `reflect` reloads the notes and folders that this view
+ * changed. Thus, the snapshot shows them before the change notice comes.
  */
 function createLiveList(repository: NotesRepository) {
   let snapshot: NotesSnapshot = freeze({ state: null, error: null });
@@ -143,36 +154,41 @@ function createLiveList(repository: NotesRepository) {
   };
 
   const loadAll = () =>
-    serially(async () => {
+    serially(async (): Promise<NotesState> => {
       const list = await repository.list();
-      publish({ state: { notes: list.notes }, error: unreadableError(list.unreadable) });
-      return snapshot.state ?? { notes: list.notes };
+      const state = { notes: list.notes, folders: list.folders };
+      publish({ state, error: unreadableError(list) });
+      return snapshot.state ?? state;
     });
 
-  const loadNotes = (ids: readonly string[]) =>
+  const loadChange = (ids: readonly string[], folders: boolean) =>
     serially(async () => {
+      if (!snapshot.state) return;
+      const [found, folderList] = await Promise.all([
+        ids.length === 0 ? [] : repository.getMany(ids),
+        folders ? repository.listFolders() : undefined,
+      ]);
       const current = snapshot.state;
-      if (!current) return;
-      const found = await Promise.all(ids.map((id) => repository.get(id)));
       const byId = new Map<string, Note>(current.notes.map((note) => [note.id, note]));
       ids.forEach((id, index) => {
         const note = found[index];
         if (note) byId.set(id, note);
         else byId.delete(id);
       });
-      publish({ state: { notes: [...byId.values()].toSorted(byCollectionOrder) }, error: snapshot.error });
+      const notes = ids.length === 0 ? current.notes : [...byId.values()].toSorted(byCollectionOrder);
+      publish({ state: { notes, folders: folderList?.folders ?? current.folders }, error: snapshot.error });
     });
 
   const refresh = (change: NotesChange) => {
-    const loaded = change.kind === "all" || !snapshot.state ? loadAll() : loadNotes(change.ids);
+    const loaded = change.kind === "all" || !snapshot.state ? loadAll() : loadChange(change.ids, change.folders);
     loaded.catch(fail);
   };
 
   return {
     load: loadAll,
     getSnapshot: () => snapshot,
-    reflect: (ids: readonly string[]) => {
-      if (snapshot.state) loadNotes(ids).catch(fail);
+    reflect: (ids: readonly string[], folders = false) => {
+      if (snapshot.state) loadChange(ids, folders).catch(fail);
     },
     subscribe: (listener: () => void) => {
       listeners.add(listener);
@@ -264,6 +280,42 @@ function createAttachments(repository: NotesRepository, environment: NotesEnviro
   };
 }
 
+// Folders.
+
+type LiveList = ReturnType<typeof createLiveList>;
+
+const readNoteIds = (value: readonly string[]): string[] => {
+  if (!Array.isArray(value)) throw new Error("Invalid note IDs.");
+  return value.map(readId);
+};
+
+function createFolders(repository: NotesRepository, environment: NotesEnvironment, live: LiveList): NoteFolders {
+  const save = async (change: Parameters<NotesRepository["saveFolder"]>[0]) => {
+    const folder = freeze(await repository.saveFolder(change));
+    live.reflect([], true);
+    return folder;
+  };
+
+  return {
+    create: async (name) => {
+      const request = { id: environment.createId(), name: readFolderName(name), now: environment.now() };
+      return save((folders) => createFolder(folders, request));
+    },
+    rename: async (folderId, name) => {
+      const request = { id: readId(folderId), name: readFolderName(name), now: environment.now() };
+      return save((folders) => renameFolder(folders, request));
+    },
+    remove: async (folderId) => {
+      await repository.removeFolder(readId(folderId));
+      live.reflect([], true);
+    },
+    forRole: async (role: FolderRole) => {
+      const request = { id: environment.createId(), now: environment.now() };
+      return save((folders) => folderForRole(folders, role, request));
+    },
+  };
+}
+
 // The service that the views use.
 
 const stored = (note: Note | null): Note => {
@@ -283,8 +335,11 @@ export function createNotesService(dependencies: NotesServiceDependencies): Note
     subscribe: live.subscribe,
 
     noteToOpen: async () => {
-      const [state, selected] = await Promise.all([live.load(), selectedNote.get()]);
-      return chooseNote(state.notes, selected);
+      const selected = await selectedNote.get();
+      if (selected === null) return undefined;
+      const remembered = selected === undefined ? undefined : await repository.get(selected);
+      if (remembered) return freeze(remembered);
+      return latestNote((await live.load()).notes);
     },
 
     selectNote: (noteId) => selectedNote.set(noteId),
@@ -308,6 +363,13 @@ export function createNotesService(dependencies: NotesServiceDependencies): Note
       live.reflect([noteId]);
     },
 
+    moveNotes: async (noteIds, folderId) => {
+      const ids = readNoteIds(noteIds);
+      const target = folderId === null ? null : readId(folderId);
+      const moved = await repository.moveNotes(ids, target);
+      if (moved.length > 0) live.reflect(moved);
+    },
+
     edit: (initial) =>
       createEditSession(repository, initial, {
         environment,
@@ -318,5 +380,6 @@ export function createNotesService(dependencies: NotesServiceDependencies): Note
       }),
 
     attachments: createAttachments(repository, environment),
+    folders: createFolders(repository, environment, live),
   };
 }

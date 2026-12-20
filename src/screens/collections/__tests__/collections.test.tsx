@@ -15,6 +15,7 @@ const notes: Note[] = [
     sortKey: 0,
     createdAt: null,
     updatedAt: null,
+    folderId: null,
   },
   {
     id: "2",
@@ -25,10 +26,11 @@ const notes: Note[] = [
     sortKey: 1,
     createdAt: null,
     updatedAt: null,
+    folderId: null,
   },
 ];
 const deleteNote = vi.fn<NotesService["deleteNote"]>();
-const snapshot = { state: { notes }, error: null };
+const snapshot = { state: { notes, folders: [] }, error: null };
 const service = fakeNotesService({ getSnapshot: () => snapshot, deleteNote });
 vi.mock("@icons/star.svg", () => ({ default: () => <svg data-testid="star" /> }));
 vi.mock("@icons/star-filled.svg", () => ({ default: () => <svg data-testid="star-filled" /> }));

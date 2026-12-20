@@ -1,7 +1,9 @@
-import { getSchema } from "@tiptap/core";
+import { createDocument, getSchema } from "@tiptap/core";
 import type { JSONContent, NodeViewRenderer } from "@tiptap/core";
 import Image from "@tiptap/extension-image";
+import { DOMSerializer } from "@tiptap/pm/model";
 import StarterKit from "@tiptap/starter-kit";
+import { attachmentIdOf } from "./internal/images";
 
 export {
   attachmentIdOf,
@@ -78,19 +80,25 @@ const isNode = (value: unknown, depth = 0): value is JSONContent => {
   );
 };
 
-/** Validate content. Do not change HTML, document nodes, marks or attributes. */
+/**
+ * Validate stored content and return the same value. Do not change HTML, document nodes, marks or attributes.
+ * Storage returns a new copy on each read, so the caller already owns the value and no copy is made.
+ */
 export function readNoteContent(value: unknown): NoteContent {
   if (typeof value === "string") return value;
   if (!isNode(value) || value.type !== "doc") throw new Error("The note contains an invalid document.");
   schema.nodeFromJSON(value).check();
-  return structuredClone(value);
+  return value;
 }
 
-/** Validate a new editor write. Accept legacy HTML only when you read stored data. */
+/**
+ * Validate a new editor write and return a copy. The editor keeps its own document, and the saved note is frozen,
+ * so they must not share objects. Accept legacy HTML only when you read stored data.
+ */
 export function readEditorDocument(value: unknown): JSONContent {
   const content = readNoteContent(value);
   if (typeof content === "string") throw new Error("New edits must contain an editor document.");
-  return content;
+  return structuredClone(content);
 }
 
 /** Return the first line of text. Use a fallback name for a document with only images or no content. */
@@ -115,4 +123,38 @@ export function hasNoteContent(content: JSONContent): boolean {
     return !image;
   });
   return image;
+}
+
+const serializer = DOMSerializer.fromSchema(schema);
+const previews = new WeakMap<JSONContent, DocumentFragment>();
+
+/** The attribute that keeps the source of a stored image in a preview. The view loads the image. */
+export const previewAttachmentAttribute = "data-attachment";
+
+function drawPreview(content: NoteContent, target: Document): DocumentFragment {
+  const inert = target.implementation.createHTMLDocument("");
+  const fragment = inert.createDocumentFragment();
+  serializer.serializeFragment(createDocument(content, schema).content, { document: inert }, fragment);
+  fragment.querySelectorAll("img").forEach((image) => {
+    const src = image.getAttribute("src");
+    if (attachmentIdOf(src) === undefined) return;
+    image.removeAttribute("src");
+    image.setAttribute(previewAttachmentAttribute, src ?? "");
+  });
+  return fragment;
+}
+
+/**
+ * Draw a note as read-only HTML, without an editor. The schema keeps only what an editor would show, so legacy HTML
+ * cannot run scripts. A stored image has no `src`: its source is in `data-attachment`, and the view loads it.
+ * The drawing of a document is kept, and each call returns a new copy for `target`.
+ */
+export function renderNoteContent(content: NoteContent, target: Document): DocumentFragment {
+  if (typeof content === "string") return target.importNode(drawPreview(content, target), true);
+  let drawn = previews.get(content);
+  if (!drawn) {
+    drawn = drawPreview(content, target);
+    previews.set(content, drawn);
+  }
+  return target.importNode(drawn, true);
 }
