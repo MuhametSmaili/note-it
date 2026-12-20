@@ -1,7 +1,9 @@
-import { getSchema } from "@tiptap/core";
+import { createDocument, getSchema } from "@tiptap/core";
 import type { JSONContent, NodeViewRenderer } from "@tiptap/core";
 import Image from "@tiptap/extension-image";
+import { DOMSerializer } from "@tiptap/pm/model";
 import StarterKit from "@tiptap/starter-kit";
+import { attachmentIdOf } from "./internal/images";
 
 export {
   attachmentIdOf,
@@ -121,4 +123,38 @@ export function hasNoteContent(content: JSONContent): boolean {
     return !image;
   });
   return image;
+}
+
+const serializer = DOMSerializer.fromSchema(schema);
+const previews = new WeakMap<JSONContent, DocumentFragment>();
+
+/** The attribute that keeps the source of a stored image in a preview. The view loads the image. */
+export const previewAttachmentAttribute = "data-attachment";
+
+function drawPreview(content: NoteContent, target: Document): DocumentFragment {
+  const inert = target.implementation.createHTMLDocument("");
+  const fragment = inert.createDocumentFragment();
+  serializer.serializeFragment(createDocument(content, schema).content, { document: inert }, fragment);
+  fragment.querySelectorAll("img").forEach((image) => {
+    const src = image.getAttribute("src");
+    if (attachmentIdOf(src) === undefined) return;
+    image.removeAttribute("src");
+    image.setAttribute(previewAttachmentAttribute, src ?? "");
+  });
+  return fragment;
+}
+
+/**
+ * Draw a note as read-only HTML, without an editor. The schema keeps only what an editor would show, so legacy HTML
+ * cannot run scripts. A stored image has no `src`: its source is in `data-attachment`, and the view loads it.
+ * The drawing of a document is kept, and each call returns a new copy for `target`.
+ */
+export function renderNoteContent(content: NoteContent, target: Document): DocumentFragment {
+  if (typeof content === "string") return target.importNode(drawPreview(content, target), true);
+  let drawn = previews.get(content);
+  if (!drawn) {
+    drawn = drawPreview(content, target);
+    previews.set(content, drawn);
+  }
+  return target.importNode(drawn, true);
 }

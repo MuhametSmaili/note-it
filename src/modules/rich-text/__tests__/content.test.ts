@@ -1,4 +1,4 @@
-import { readEditorDocument, readNoteContent } from "../index";
+import { readEditorDocument, readNoteContent, renderNoteContent } from "../index";
 
 const stored = () => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Stored" }] }] });
 
@@ -15,4 +15,24 @@ it("copies an editor document, so the saved note does not share objects with the
 
   expect(saved).toEqual(content);
   expect(saved).not.toBe(content);
+});
+
+it("draws a new copy of a document for each preview", () => {
+  const content = stored();
+
+  const first = renderNoteContent(content, document);
+  const second = renderNoteContent(content, document);
+
+  expect(first.textContent).toBe("Stored");
+  expect(second.firstChild).not.toBe(first.firstChild);
+  expect(second.firstChild?.ownerDocument).toBe(document);
+});
+
+it("draws a stored image without a source, so the view can load it", () => {
+  const content = { type: "doc", content: [{ type: "image", attrs: { src: "attachment:a", alt: "Stored" } }] };
+
+  const image = renderNoteContent(content, document).querySelector("img");
+
+  expect(image).not.toHaveAttribute("src");
+  expect(image).toHaveAttribute("data-attachment", "attachment:a");
 });

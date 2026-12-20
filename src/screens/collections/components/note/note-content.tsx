@@ -1,10 +1,8 @@
 import { useState } from "react";
-import { EditorContent, useEditor } from "@tiptap/react";
 import type { Note } from "@modules/notes";
-import { createEditorExtensions } from "@modules/rich-text";
 import { ConfirmNoteDeletion } from "@components";
-import { useNoteImages } from "@app/hooks/use-note-images.hook";
 import NoteHeader, { SingleNoteFooter } from "./note-header";
+import { NotePreview } from "./note-preview";
 
 type NoteContentProps = {
   note: Note;
@@ -14,18 +12,6 @@ type NoteContentProps = {
 
 const NoteContent = ({ note, onDeleteNoteHandler, onError }: NoteContentProps) => {
   const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
-  const { imageView } = useNoteImages();
-
-  const editor = useEditor({
-    extensions: createEditorExtensions({ imageView }),
-    content: note.noteContent,
-    editable: false,
-    editorProps: {
-      attributes: {
-        class: "ProseMirror p-2 pr-0 min-w-[182px] max-h-[100px] overflow-hidden text-ellipsis",
-      },
-    },
-  });
 
   const onDeleteNote = () => {
     setConfirmDelete((state) => !state);
@@ -40,7 +26,7 @@ const NoteContent = ({ note, onDeleteNoteHandler, onError }: NoteContentProps) =
         />
       ) : null}
       <NoteHeader note={note} onError={onError} />
-      <EditorContent editor={editor} style={{ maxHeight: "200px", overflow: "hidden" }} />
+      <NotePreview content={note.noteContent} />
       <SingleNoteFooter note={note} onDeleteNote={onDeleteNote} onError={onError} />
     </div>
   );
