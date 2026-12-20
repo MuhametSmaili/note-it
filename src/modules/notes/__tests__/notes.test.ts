@@ -47,6 +47,7 @@ it("creates the note on the first edit and keeps updating the same note", async 
       sortKey: testNow,
       createdAt: testNow,
       updatedAt: testNow,
+      folderId: null,
     },
   ]);
 });
@@ -311,7 +312,7 @@ describe("snapshots", () => {
     const observer = storage.connect();
     const changed = vi.fn<() => void>();
     onTestFinished(observer.subscribe(changed));
-    await vi.waitFor(() => expect(observer.getSnapshot().state).toEqual({ notes: [] }));
+    await vi.waitFor(() => expect(observer.getSnapshot().state).toEqual({ notes: [], folders: [] }));
     storage.failNextWrite(new Error("Rejected"));
 
     await writer.createNote(document("Lost")).catch(() => undefined);
@@ -360,7 +361,7 @@ describe("snapshots", () => {
 
     storage.reset();
 
-    await vi.waitFor(() => expect(notes.getSnapshot().state).toEqual({ notes: [] }));
+    await vi.waitFor(() => expect(notes.getSnapshot().state).toEqual({ notes: [], folders: [] }));
   });
 
   it("keeps readable notes and reports stored records that are not valid notes", async () => {

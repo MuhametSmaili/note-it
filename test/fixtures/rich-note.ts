@@ -62,4 +62,5 @@ export const storedRichNote = {
   sortKey: 0,
   createdAt: null,
   updatedAt: null,
+  folderId: null,
 } satisfies Note;

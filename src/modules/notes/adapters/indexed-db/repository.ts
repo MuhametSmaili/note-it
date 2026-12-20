@@ -3,16 +3,16 @@ import { platform } from "@platform/extension";
 import { attachmentIds } from "../../../rich-text";
 import type { Attachment } from "../../internal/attachments";
 import { collectAttachments, readAttachment, referenceChanges, removeNow } from "../../internal/attachments";
-import { byCollectionOrder, isRecord, readNote } from "../../internal/codec";
+import { byCollectionOrder, byFolderOrder, isRecord, readFolder, readNote } from "../../internal/codec";
 import { legacyStorageKeys, readLegacyStorage } from "../../internal/legacy";
-import type { Note, NotesEnvironment } from "../../internal/model";
+import type { Folder, Note, NotesEnvironment } from "../../internal/model";
 import { NotesConflictError } from "../../internal/model";
-import type { NotesChange, NotesList, NotesRepository } from "../../internal/repository";
+import type { FoldersList, NotesChange, NotesList, NotesRepository } from "../../internal/repository";
 import type { NotesDatabase } from "./schema";
 import { createImageExtractor, legacyImport, toRow } from "./schema";
 
 const channelName = "note-it:notes";
-const stores = ["notes", "migrations", "attachments", "orphans"] as const;
+const stores = ["notes", "folders", "migrations", "attachments", "orphans"] as const;
 
 type NotesTransaction = Transaction<NotesDatabase, (typeof stores)[number], "readwrite">;
 
@@ -22,9 +22,16 @@ export type IndexedDbNotesOptions = {
   readonly readLegacy?: () => Promise<Record<string, unknown>>;
 };
 
-/** The records in one transaction. Each note write adds the note ID to the change notice. */
+/** What one transaction changed. It becomes the change notice after the commit. */
+type Changes = { readonly notes: Set<string>; folders: boolean };
+
+/** The records in one transaction. Each write adds to the change notice. */
 type NoteRecords = {
   readonly list: () => Promise<NotesList>;
+  readonly listFolders: () => Promise<FoldersList>;
+  readonly saveFolder: (change: (folders: readonly Folder[]) => Folder) => Promise<Folder>;
+  readonly moveNotes: (ids: readonly string[], folderId: string | null) => Promise<readonly string[]>;
+  readonly removeFolder: (id: string) => Promise<void>;
   readonly get: (id: string) => Promise<Note | undefined>;
   readonly put: (note: Note, previous: Note | undefined) => Promise<void>;
   readonly remove: (note: Note) => Promise<void>;
@@ -65,21 +72,75 @@ function attachmentsIn(transaction: NotesTransaction, now: number) {
   };
 }
 
-function recordsIn(transaction: NotesTransaction, changed: Set<string>, now: number): NoteRecords {
+/** Read each row with `read`. Keep the IDs of the rows that are not valid. */
+function readRows<T>(rows: readonly unknown[], read: (row: unknown) => T) {
+  const values: T[] = [];
+  const unreadable: string[] = [];
+  for (const row of rows) {
+    try {
+      values.push(read(row));
+    } catch {
+      unreadable.push(rowId(row));
+    }
+  }
+  return { values, unreadable };
+}
+
+/**
+ * The records of one transaction. A move changes only `folderId`: the rest of the record, its revision included,
+ * stays. A folder delete also moves records that are not valid notes, so nothing points to a deleted folder.
+ */
+function recordsIn(transaction: NotesTransaction, changes: Changes, now: number): NoteRecords {
   const store = transaction.objectStore("notes");
+  const folders = transaction.objectStore("folders");
   const attachments = attachmentsIn(transaction, now);
+  const changed = changes.notes;
+
+  const listFolders = async (): Promise<FoldersList> => {
+    const { values, unreadable } = readRows(await folders.getAll(), readFolder);
+    return { folders: values.toSorted(byFolderOrder), unreadableFolders: unreadable };
+  };
+
   return {
     list: async () => {
-      const notes: Note[] = [];
-      const unreadable: string[] = [];
-      for (const row of await store.getAll()) {
-        try {
-          notes.push(readNote(row));
-        } catch {
-          unreadable.push(rowId(row));
-        }
-      }
-      return { notes: notes.toSorted(byCollectionOrder), unreadable };
+      const [rows, folderList] = await Promise.all([store.getAll(), listFolders()]);
+      const { values, unreadable } = readRows(rows, readNote);
+      return { notes: values.toSorted(byCollectionOrder), unreadable, ...folderList };
+    },
+    listFolders,
+    saveFolder: async (change) => {
+      const { folders: current } = await listFolders();
+      const next = change(current);
+      if (current.includes(next)) return next;
+      await folders.put(readFolder(next));
+      changes.folders = true;
+      return next;
+    },
+    moveNotes: async (ids, folderId) => {
+      if (folderId !== null && (await folders.get(folderId)) === undefined)
+        throw new Error("This folder no longer exists.");
+      const unique = [...new Set(ids)];
+      const rows = await Promise.all(unique.map((id) => store.get(id)));
+      const moving = rows.filter(
+        (row): row is NonNullable<typeof row> => row !== undefined && readNote(row).folderId !== folderId,
+      );
+      await Promise.all(moving.map((row) => store.put({ ...row, folderId })));
+      const moved = moving.map((row) => row.id);
+      moved.forEach((id) => changed.add(id));
+      return moved;
+    },
+    removeFolder: async (id) => {
+      const row = await folders.get(id);
+      if (row === undefined) return;
+      const { parentId } = readFolder(row);
+      const [notes, all] = await Promise.all([store.index("byFolder").getAll(id), folders.getAll()]);
+      await Promise.all([
+        ...notes.map((note) => store.put({ ...note, folderId: parentId })),
+        ...all.filter((folder) => folder.parentId === id).map((folder) => folders.put({ ...folder, parentId })),
+        folders.delete(id),
+      ]);
+      notes.forEach((note) => changed.add(rowId(note)));
+      changes.folders = true;
     },
     get: async (id) => {
       const row = await store.get(id);
@@ -111,7 +172,11 @@ function readChange(value: unknown): NotesChange | undefined {
   if (!isRecord(value)) return undefined;
   if (value.kind === "all") return { kind: "all" };
   if (value.kind === "notes" && Array.isArray(value.ids) && value.ids.every((id) => typeof id === "string"))
-    return { kind: "notes", ids: value.ids.filter((id): id is string => typeof id === "string") };
+    return {
+      kind: "notes",
+      ids: value.ids.filter((id): id is string => typeof id === "string"),
+      folders: value.folders === true,
+    };
   return undefined;
 }
 
@@ -121,6 +186,7 @@ function readChange(value: unknown): NotesChange | undefined {
  * After each commit, the other views get a change notice on a BroadcastChannel.
  * Images are separate records. Each note write marks the images that the note stops using, in the same transaction.
  * The `byAttachment` index finds the notes that use an image. Thus, cleanup does not read all notes.
+ * Folders are separate records. Each note has a `folderId`, and the `byFolder` index finds the notes of a folder.
  * On first use, the repository imports notes from extension storage.
  */
 export function createIndexedDbNotes(database: Database<NotesDatabase>, options: IndexedDbNotesOptions) {
@@ -143,12 +209,13 @@ export function createIndexedDbNotes(database: Database<NotesDatabase>, options:
   };
 
   const attempt = async <T>(operation: (notes: NoteRecords) => Promise<T>) => {
-    const changed = new Set<string>();
+    const changes: Changes = { notes: new Set(), folders: false };
     const outcome = await database.write(stores, async (transaction) => {
       if (!(await transaction.objectStore("migrations").get(legacyImport))) return { ready: false } as const;
-      return { ready: true, value: await operation(recordsIn(transaction, changed, environment.now())) } as const;
+      return { ready: true, value: await operation(recordsIn(transaction, changes, environment.now())) } as const;
     });
-    if (outcome.ready && changed.size > 0) broadcast({ kind: "notes", ids: [...changed] });
+    if (outcome.ready && (changes.notes.size > 0 || changes.folders))
+      broadcast({ kind: "notes", ids: [...changes.notes], folders: changes.folders });
     return outcome;
   };
 
@@ -163,7 +230,12 @@ export function createIndexedDbNotes(database: Database<NotesDatabase>, options:
 
   const repository: NotesRepository = {
     list: () => transact((notes) => notes.list()),
+    listFolders: () => transact((notes) => notes.listFolders()),
+    saveFolder: (change) => transact((notes) => notes.saveFolder(change)),
+    moveNotes: (ids, folderId) => transact((notes) => notes.moveNotes(ids, folderId)),
+    removeFolder: (id) => transact((notes) => notes.removeFolder(id)),
     get: (id) => transact((notes) => notes.get(id)),
+    getMany: (ids) => transact((notes) => Promise.all(ids.map((id) => notes.get(id)))),
     save: (id, change) =>
       transact(async (notes) => {
         const current = await notes.get(id);

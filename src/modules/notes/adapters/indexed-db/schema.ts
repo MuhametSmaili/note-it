@@ -11,7 +11,7 @@ import {
 import type { Attachment } from "../../internal/attachments";
 import { isRecord } from "../../internal/codec";
 import { readVersionOne, versionOneKeys } from "../../internal/legacy";
-import type { Note, NotesEnvironment } from "../../internal/model";
+import type { Folder, Note, NotesEnvironment } from "../../internal/model";
 
 /** The stored shape of one note. Change it only with a schema upgrade. */
 export type NoteRow = {
@@ -27,7 +27,14 @@ export type NoteRow = {
   readonly updated?: string;
   /** The images that the note shows. The storage fills it on each write. The `byAttachment` index uses it. */
   readonly attachmentIds: readonly string[];
+  /**
+   * The folder of the note. The `byFolder` index uses it. Records from before version 4 do not have it, and `null`
+   * is not a valid key. Thus, the index holds only the notes that are in a folder.
+   */
+  readonly folderId?: string | null;
 };
+
+export type FolderRow = Folder;
 
 export type MigrationRow = { readonly completedAt: number };
 
@@ -37,7 +44,9 @@ export type AttachmentRow = Attachment;
 export type OrphanRow = { readonly since: number };
 
 export interface NotesDatabase extends DBSchema {
-  notes: { key: string; value: NoteRow; indexes: { byAttachment: string } };
+  notes: { key: string; value: NoteRow; indexes: { byAttachment: string; byFolder: string } };
+  /** Folders. Notes refer to their folder with `folderId`. */
+  folders: { key: string; value: FolderRow };
   /** Images. Notes refer to them with the `src` `attachment:<id>`. */
   attachments: { key: string; value: AttachmentRow };
   /** Attachments that no note uses. Cleanup deletes them after the grace period. */
@@ -48,7 +57,7 @@ export interface NotesDatabase extends DBSchema {
   state: { key: string; value: unknown };
 }
 
-export const notesDatabaseVersion = 3;
+export const notesDatabaseVersion = 4;
 
 /** Version one sent edits through the background worker. Its editor stores and inbox database are not used now. */
 export const retiredStores = ["editors", "replies"] as const;
@@ -69,6 +78,7 @@ export const toRow = (note: Note): NoteRow => ({
   ...(note.created === undefined ? {} : { created: note.created }),
   ...(note.updated === undefined ? {} : { updated: note.updated }),
   attachmentIds: [...attachmentIds(note.noteContent)],
+  folderId: note.folderId,
 });
 
 type AttachmentStore = { readonly put: (row: AttachmentRow) => Promise<unknown> };
@@ -145,6 +155,7 @@ async function migrateVersionOne(transaction: UpgradeTransaction<NotesDatabase>,
  * The upgrade creates missing stores. Thus, an empty database from another tool also upgrades.
  * The upgrade deletes the version-one editor stores. It migrates the version-one data only if `state` exists.
  * Then it moves inline images to attachments and indexes the images of each note.
+ * Version 4 adds folders. It does not rewrite notes: a note without `folderId` is in no folder.
  */
 export const upgradeNotesDatabase =
   (environment: NotesEnvironment) =>
@@ -160,6 +171,8 @@ export const upgradeNotesDatabase =
       : database.createObjectStore("notes", { keyPath: "id" });
     if (!notes.indexNames.contains("byAttachment"))
       notes.createIndex("byAttachment", "attachmentIds", { multiEntry: true });
+    if (!notes.indexNames.contains("byFolder")) notes.createIndex("byFolder", "folderId");
+    if (!stores.contains("folders")) database.createObjectStore("folders", { keyPath: "id" });
     if (!stores.contains("migrations")) database.createObjectStore("migrations");
     if (!stores.contains("attachments")) database.createObjectStore("attachments", { keyPath: "id" });
     if (!stores.contains("orphans")) database.createObjectStore("orphans");
