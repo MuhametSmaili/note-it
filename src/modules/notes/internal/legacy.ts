@@ -9,7 +9,7 @@ export const versionOneKeys = { notes: "noteIt.notes", draft: "noteIt.draft" } a
 /** Keys of all earlier storage formats in extension storage. */
 export const legacyStorageKeys = [versionOneKeys.notes, versionOneKeys.draft, "notes", "currentNote"] as const;
 
-type LegacyNote = Omit<Note, "sortKey">;
+type LegacyNote = Omit<Note, "sortKey" | "folderId">;
 
 type LegacyDraft = {
   readonly id: string;
@@ -94,12 +94,13 @@ function recoverDraft(notes: readonly LegacyNote[], draft: LegacyDraft, environm
     sortKey: now,
     createdAt: now,
     updatedAt: now,
+    folderId: null,
   };
   return recovered;
 }
 
 function toNotes(notes: readonly LegacyNote[], draft: LegacyDraft | undefined, environment: NotesEnvironment) {
-  const ordered: Note[] = notes.map((note, index) => ({ ...note, sortKey: index }));
+  const ordered: Note[] = notes.map((note, index) => ({ ...note, sortKey: index, folderId: null }));
   const recovered = draft ? recoverDraft(notes, draft, environment) : undefined;
   return recovered ? [...ordered, recovered] : ordered;
 }

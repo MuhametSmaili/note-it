@@ -69,7 +69,7 @@ test("merges a favorite change from another view with an editor change", async (
   await expect
     .poll(() => storedNotes(serviceWorker))
     .toMatchObject([{ id: "42", title: "Changed content", isFavorite: false }]);
-  await expect(other.locator('[role="textbox"][contenteditable="false"]')).toHaveText("Changed content");
+  await expect(other.getByText("Changed content", { exact: true })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 

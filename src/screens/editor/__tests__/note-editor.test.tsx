@@ -16,6 +16,7 @@ const note = (overrides: Partial<Note> = {}): Note => ({
   sortKey: 0,
   createdAt: null,
   updatedAt: 10,
+  folderId: null,
   ...overrides,
 });
 

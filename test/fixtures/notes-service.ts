@@ -15,8 +15,15 @@ export function fakeNotesService(methods: Partial<NotesService> = {}): NotesServ
     createNote: unexpected("createNote"),
     setFavorite: unexpected("setFavorite"),
     deleteNote: unexpected("deleteNote"),
+    moveNotes: unexpected("moveNotes"),
     edit: unexpected("edit"),
     attachments: { add: unexpected("attachments.add"), read: async () => undefined },
+    folders: {
+      create: unexpected("folders.create"),
+      rename: unexpected("folders.rename"),
+      remove: unexpected("folders.remove"),
+      forRole: unexpected("folders.forRole"),
+    },
     ...methods,
   };
 }

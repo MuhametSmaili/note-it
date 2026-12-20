@@ -45,6 +45,7 @@ describe("original storage format", () => {
         sortKey: 0,
         createdAt: null,
         updatedAt: null,
+        folderId: null,
       },
       {
         id: "2",
@@ -56,6 +57,7 @@ describe("original storage format", () => {
         createdAt: null,
         updatedAt: null,
         created: "03/04/2020",
+        folderId: null,
       },
     ]);
   });
@@ -75,6 +77,7 @@ describe("original storage format", () => {
       sortKey: testNow,
       createdAt: testNow,
       updatedAt: testNow,
+      folderId: null,
     });
   });
 

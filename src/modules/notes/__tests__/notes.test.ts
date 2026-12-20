@@ -47,6 +47,7 @@ it("creates the note on the first edit and keeps updating the same note", async 
       sortKey: testNow,
       createdAt: testNow,
       updatedAt: testNow,
+      folderId: null,
     },
   ]);
 });
@@ -311,7 +312,7 @@ describe("snapshots", () => {
     const observer = storage.connect();
     const changed = vi.fn<() => void>();
     onTestFinished(observer.subscribe(changed));
-    await vi.waitFor(() => expect(observer.getSnapshot().state).toEqual({ notes: [] }));
+    await vi.waitFor(() => expect(observer.getSnapshot().state).toEqual({ notes: [], folders: [] }));
     storage.failNextWrite(new Error("Rejected"));
 
     await writer.createNote(document("Lost")).catch(() => undefined);
@@ -360,7 +361,7 @@ describe("snapshots", () => {
 
     storage.reset();
 
-    await vi.waitFor(() => expect(notes.getSnapshot().state).toEqual({ notes: [] }));
+    await vi.waitFor(() => expect(notes.getSnapshot().state).toEqual({ notes: [], folders: [] }));
   });
 
   it("keeps readable notes and reports stored records that are not valid notes", async () => {
@@ -412,6 +413,24 @@ describe("opening notes", () => {
     expect(opened?.id).toBe("old");
   });
 
+  it("reads only the selected note, not the whole list", async () => {
+    const storage = notesByDate();
+    const repository = storage.repository();
+    const list = vi.spyOn(repository, "list");
+    const notes = createNotesService({
+      repository,
+      selectedNote: storage.selectedNote,
+      environment: storage.environment,
+    });
+    await notes.selectNote("old");
+
+    const opened = await notes.noteToOpen();
+
+    expect(opened?.id).toBe("old");
+    expect(Object.isFrozen(opened?.noteContent)).toBe(true);
+    expect(list).not.toHaveBeenCalled();
+  });
+
   it("opens the most recently updated note when the selected note was deleted", async () => {
     const storage = notesByDate();
     const notes = storage.connect();
@@ -451,5 +470,19 @@ describe("opening notes", () => {
 
     await vi.waitFor(async () => expect(await storage.selectedNote.get()).toBe(noteId));
     expect((await notes.noteToOpen())?.title).toBe("Created");
+  });
+});
+
+describe("content copies", () => {
+  it("keeps a saved note apart from the document that the editor goes on changing", async () => {
+    const notes = memoryStorage().connect();
+    const text = { type: "text", text: "Saved text" };
+    const editorDocument = { type: "doc", content: [{ type: "paragraph", content: [text] }] };
+
+    const created = await notes.createNote(editorDocument);
+    text.text = "Changed later";
+
+    expect(created.noteContent).toEqual(document("Saved text"));
+    expect(Object.isFrozen(editorDocument)).toBe(false);
   });
 });
