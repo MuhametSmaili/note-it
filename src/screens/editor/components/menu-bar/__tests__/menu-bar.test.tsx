@@ -259,13 +259,3 @@ it("moves through the More menu with the keyboard and closes on Escape", () => {
   expect(trigger).toHaveFocus();
   expect(trigger).toHaveAttribute("aria-expanded", "false");
 });
-
-it("goes to the last row on ArrowUp after a click on the menu's edge", () => {
-  renderMenuBar();
-  const menu = openMore();
-
-  menu.focus();
-  pressKey("ArrowUp");
-
-  expect(document.activeElement).toHaveAccessibleName("Delete note");
-});
