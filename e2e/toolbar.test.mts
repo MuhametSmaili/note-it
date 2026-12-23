@@ -66,6 +66,24 @@ test("deletes a new note with the keyboard", async ({ page, serviceWorker, exten
   await expect(page.getByRole("menuitem", { name: "Delete note", exact: true })).toBeDisabled();
 });
 
+test("keeps Tab inside the delete dialog", async ({ page, serviceWorker, extensionUrl }) => {
+  const no = page.getByRole("button", { name: "No", exact: true });
+  const yes = page.getByRole("button", { name: "Yes", exact: true });
+  await seedStorage(serviceWorker);
+  await page.goto(`${extensionUrl}/popup.html`);
+  await page.locator('[contenteditable="true"]').fill("Throwaway draft");
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Delete note", exact: true }).click();
+  await expect(no).toBeFocused();
+
+  await page.keyboard.press("Tab");
+  await expect(yes).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(no).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(yes).toBeFocused();
+});
+
 test("closes the More menu on a click outside it or on More again", async ({ page, serviceWorker, extensionUrl }) => {
   await seedStorage(serviceWorker);
   await page.goto(`${extensionUrl}/popup.html`);

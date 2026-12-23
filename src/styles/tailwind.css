@@ -44,6 +44,7 @@
   --text-color-sidebar-accent: hsl(var(--color-sidebar-accent));
   --text-color-brand: hsl(var(--color-text-brand));
   --text-color-danger: hsl(var(--color-text-danger));
+  --text-color-code: hsl(var(--color-text-code));
 
   --accent-color-brand: hsl(var(--color-text-brand));
 
@@ -129,6 +130,7 @@
       --color-text-light2: var(--palette-slate-700);
       --color-text-brand: var(--palette-blue-600);
       --color-text-danger: var(--palette-red-600);
+      --color-text-code: var(--palette-blue-300);
 
       --color-border-primary: var(--palette-slate-300);
 
