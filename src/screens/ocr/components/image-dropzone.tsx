@@ -49,7 +49,7 @@ export const ImageDropzone = ({ droppedImage, clearImage, onDrop }: ImageDropzon
             {...getRootProps({
               role: "group",
               "aria-label": "Image upload",
-              className: "flex relative bg-center bg-no-repeat bg-contain",
+              className: "flex relative",
             })}
           >
             <input {...getInputProps({ "aria-label": "Choose an image" })} />

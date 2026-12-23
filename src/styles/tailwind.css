@@ -216,26 +216,6 @@
   }
 }
 
-@utility icon-circle {
-  &::before,
-  &::after {
-    content: "";
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    position: absolute;
-    top: -5px;
-  }
-
-  &::before {
-    left: -5px;
-  }
-
-  &::after {
-    right: -5px;
-  }
-}
-
 @utility tab-pill {
   position: absolute;
   left: 8px;
