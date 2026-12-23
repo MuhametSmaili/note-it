@@ -19,7 +19,7 @@ it.each([
   [
     "custom utility and variants",
     "src/components/probe.tsx",
-    'export const NoteCard = () => <div className="icon-circle cursor-custom hover:bg-highlight bg-light/80" />;',
+    'export const NoteCard = () => <div className="cursor-custom hover:bg-highlight bg-light/80" />;',
   ],
   [
     "conditional classes",

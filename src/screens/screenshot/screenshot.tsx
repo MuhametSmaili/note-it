@@ -3,6 +3,7 @@ import type { Screenshot } from "@utils/types/screenshot";
 import { blobToBase64, imageToBlob, imageToText } from "@utils/image";
 import { localStorage } from "@utils/storage";
 import { tesseractLanguages } from "@utils/tesseract-language";
+import clsx from "clsx";
 import React, { useEffect, useState } from "react";
 import { writeClipboardImage, writeClipboardText } from "@platform/clipboard";
 
@@ -42,7 +43,7 @@ export const ScreenshotScreen: React.FC = () => {
     if (!imageSrc) return;
     setStatus({ type: "LOADING" });
     const recognizedText = await imageToText(imageSrc, language);
-    writeClipboardText(recognizedText || "")
+    writeClipboardText(recognizedText)
       .then(() => setStatus({ type: "DONE", message: "✅ Text copied" }))
       .catch(() => setStatus({ type: "ERROR", message: "❌ There was an error try again" }));
 
@@ -85,7 +86,7 @@ export const ScreenshotScreen: React.FC = () => {
   };
 
   return (
-    <div className="z-[99999] min-h-screen rounded-sm border-2 border-primary bg-primary p-2 shadow-lg">
+    <div className="min-h-screen rounded-sm border-2 border-primary bg-primary p-2 shadow-lg">
       <h3 className="text-xl font-bold">Image cropped</h3>
       <div className="flex flex-row content-between pt-1">
         <div className="mr-5 flex h-60 w-2/3 items-center justify-center overflow-hidden">
@@ -94,7 +95,7 @@ export const ScreenshotScreen: React.FC = () => {
         <div className="flex w-1/3 flex-col pt-8">
           <SelectField
             options={tesseractLanguages}
-            onChange={(e) => setLanguage(e.target.value)}
+            onChange={setLanguage}
             className="font-bold"
             disabled={status?.type === "LOADING"}
           />
@@ -130,7 +131,11 @@ export const ScreenshotScreen: React.FC = () => {
             disabled={status?.type === "LOADING"}
           />
           <div className="flex justify-center">{status?.type === "LOADING" && <Spinner />}</div>
-          {status?.type === "DONE" && <h2 className="text-md font-bold text-primary">{status.message}</h2>}
+          {status?.message && (
+            <h2 className={clsx("text-md font-bold", status.type === "ERROR" ? "text-danger" : "text-primary")}>
+              {status.message}
+            </h2>
+          )}
         </div>
       </div>
     </div>

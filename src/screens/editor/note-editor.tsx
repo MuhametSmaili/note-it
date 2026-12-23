@@ -41,7 +41,6 @@ function NoteEditorView({ note, autofocus, onDeleted }: NoteEditorViewProps) {
   const caretGap = focusMode ? 40 : 16;
   const editor = useEditor({
     extensions: [...createEditorExtensions({ imageView: images.imageView }), SlashCommands],
-    shouldRerenderOnTransaction: true,
     content,
     autofocus,
     editorProps: {

@@ -56,7 +56,7 @@ export const ScreenshotFrame = () => {
           width: "98%",
         }}
         name={"OCRFrame"}
-        className="absolute top-[1%] left-[1%] border-2 border-primary"
+        className="absolute top-[1%] left-[1%]"
         src={platform.runtime.url("/frame-content.html")}
       />
     </div>

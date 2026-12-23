@@ -62,29 +62,24 @@ export function blobToBase64(blob: Blob): Promise<string> {
 
 /**
  * Read text from the image. Use a Tesseract language code.
- * The default language is English. Return undefined if the operation fails.
+ * The default language is English. Reject if the operation fails.
  */
-export async function imageToText(imageSrc: ImageLike, language = "eng"): Promise<string | undefined> {
-  try {
-    const worker = await new Promise<Worker>((resolve, reject) => {
-      Tesseract.createWorker(language, Tesseract.OEM.LSTM_ONLY, {
-        workerBlobURL: false,
-        workerPath: platform.runtime.url("libraries/worker.min.js"),
-        corePath: platform.runtime.url("libraries"),
-        errorHandler: reject,
-      }).then(resolve, reject);
-    });
+export async function imageToText(imageSrc: ImageLike, language = "eng"): Promise<string> {
+  const worker = await new Promise<Worker>((resolve, reject) => {
+    Tesseract.createWorker(language, Tesseract.OEM.LSTM_ONLY, {
+      workerBlobURL: false,
+      workerPath: platform.runtime.url("libraries/worker.min.js"),
+      corePath: platform.runtime.url("libraries"),
+      errorHandler: reject,
+    }).then(resolve, reject);
+  });
 
-    try {
-      const {
-        data: { text },
-      } = await worker.recognize(imageSrc);
-      return text;
-    } finally {
-      await worker.terminate();
-    }
-  } catch (error) {
-    console.error("Error converting image to text", error);
-    return undefined;
+  try {
+    const {
+      data: { text },
+    } = await worker.recognize(imageSrc);
+    return text;
+  } finally {
+    await worker.terminate();
   }
 }

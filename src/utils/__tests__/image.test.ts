@@ -44,29 +44,23 @@ it.each([undefined, "fra"])("recognizes an image with language %s and releases i
   expect(worker.terminate).toHaveBeenCalledOnce();
 });
 
-it("releases its worker when recognition fails", async () => {
+it("rejects and releases its worker when recognition fails", async () => {
   const error = new Error("Invalid image");
   worker.recognize.mockRejectedValueOnce(error);
-  const log = vi.spyOn(console, "error").mockImplementation(() => {});
 
-  const text = await imageToText(new Blob());
+  await expect(imageToText(new Blob())).rejects.toBe(error);
 
-  expect(text).toBeUndefined();
   expect(worker.terminate).toHaveBeenCalledOnce();
-  expect(log).toHaveBeenCalledWith("Error converting image to text", error);
 });
 
-it("returns when initialization reports an error without settling the creation promise", async () => {
+it("rejects when initialization reports an error without settling the creation promise", async () => {
   const error = new Error("Language data unavailable");
   createWorker.mockImplementationOnce((_language, _oem, options) => {
     options.errorHandler?.(error);
     return new Promise(() => {});
   });
-  const log = vi.spyOn(console, "error").mockImplementation(() => {});
 
-  const text = await imageToText(new Blob());
+  await expect(imageToText(new Blob())).rejects.toBe(error);
 
-  expect(text).toBeUndefined();
   expect(worker.recognize).not.toHaveBeenCalled();
-  expect(log).toHaveBeenCalledWith("Error converting image to text", error);
 });

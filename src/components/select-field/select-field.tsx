@@ -14,11 +14,16 @@ type SelectFieldProps = {
   options: SelectOptionType[];
   defaultValue?: string;
   placeholder?: string;
-} & Partial<SelectHTMLAttributes<HTMLSelectElement>>;
+  onChange?: (value: string) => void;
+} & Partial<Omit<SelectHTMLAttributes<HTMLSelectElement>, "onChange">>;
 
 export const SelectField = React.forwardRef<HTMLSelectElement, SelectFieldProps>(
-  ({ className, options, ...props }, ref) => {
+  ({ className, options, onChange, ...props }, ref) => {
     const [value, setValue] = useState(props.value ?? props.defaultValue ?? options[0]?.value ?? "");
+    const choose = (next: SelectValue) => {
+      setValue(next);
+      onChange?.(String(next));
+    };
     return (
       <div className="flex items-center justify-center hover:cursor-pointer">
         <select
@@ -33,12 +38,7 @@ export const SelectField = React.forwardRef<HTMLSelectElement, SelectFieldProps>
             className,
           )}
           {...props}
-          onChange={(e) => {
-            setValue(e.target.value);
-            if (props.onChange) {
-              props.onChange(e);
-            }
-          }}
+          onChange={(event) => choose(event.target.value)}
         >
           {options.map(({ label, value: optionValue }) => (
             <option key={String(optionValue)} value={optionValue} className="text-md">
@@ -50,7 +50,7 @@ export const SelectField = React.forwardRef<HTMLSelectElement, SelectFieldProps>
           disabled={props.disabled ?? false}
           currentValue={value}
           options={options}
-          onChange={(val) => setValue(val)}
+          onChange={choose}
         />
       </div>
     );
