@@ -294,7 +294,7 @@ describe.each([
       if (type === "mousemove") {
         await waitFor(
           site,
-          'document.querySelector("[role=\\"presentation\\"] .crop-area-shadow")?.style.width === "340px"',
+          String.raw`document.querySelector("[role=\"presentation\"] .crop-area-shadow")?.style.width === "340px"`,
         );
       }
     }
