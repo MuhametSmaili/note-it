@@ -1,4 +1,5 @@
 import { Button } from "@components";
+import type { ExportImageReader } from "@modules/export";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import type { ComponentType, SVGProps } from "react";
@@ -7,6 +8,7 @@ import type { MenuItem } from "./menu";
 import { Menu } from "./menu";
 import { Heading } from "./menu-item/heading";
 import { ScreenshotArea, takeScreenshot } from "./menu-item/screenshot-area";
+import { useDownloadMarkdown } from "./menu-item/use-download-markdown.hook";
 import { useDownloadNote } from "./menu-item/use-download-note.hook";
 import type { ToolId } from "./toolbar-layout";
 import { toolGroups, useToolbarLayout } from "./toolbar-layout";
@@ -33,6 +35,8 @@ type MenuBarProps = {
   canDelete: boolean;
   /** Replaces stored image references with image data before the PDF export. */
   embedImages?: (html: string) => Promise<string>;
+  /** Reads stored images for the Markdown export. */
+  readImage: ExportImageReader;
 };
 
 type Tool = {
@@ -64,6 +68,7 @@ export const MenuBar = ({
   typewriterMode,
   canDelete,
   embedImages,
+  readImage,
 }: MenuBarProps) => {
   const active = useEditorState({
     editor,
@@ -79,6 +84,7 @@ export const MenuBar = ({
   });
   const { rowRef, layout } = useToolbarLayout();
   const pdf = useDownloadNote(editor, embedImages);
+  const markdown = useDownloadMarkdown(editor, readImage);
 
   const chain = () => editor.chain().focus();
   const tools: Record<ToolId, Tool> = {
@@ -117,6 +123,7 @@ export const MenuBar = ({
       shortcut: shortcutLabel(typewriterModeShortcut),
     },
     { label: "Download note as PDF", onSelect: pdf.download, disabled: pdf.isDownloading },
+    { label: "Download note as Markdown", onSelect: markdown.download, disabled: markdown.isDownloading },
     { label: "Delete note", onSelect: onDelete, disabled: !canDelete, danger: true, separator: true },
   ];
 

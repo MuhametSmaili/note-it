@@ -28,7 +28,7 @@ You can take notes, convert images to text, download notes to pdf, and more.**
   - 🗃 Notes folder
   - ⭐ Make notes as favorite
 
-- 📁 Download note in PDF format
+- 📁 Download note in PDF or Markdown format
 - 🗄 Convert your images to text (this feature works only when the extension is in window mode)
 
 ### [Check video](https://www.youtube.com/watch?v=jxBAMwxbk78 "https://www.youtube.com/watch?v=jxBAMwxbk78")

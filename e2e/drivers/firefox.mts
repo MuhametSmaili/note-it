@@ -23,7 +23,7 @@ export async function launchFirefoxDriver(): Promise<ExtensionDriver> {
     "browser.download.dir": downloads,
     "browser.download.folderList": 2,
     "browser.download.useDownloadDir": true,
-    "browser.helperApps.neverAsk.saveToDisk": "application/pdf,image/png",
+    "browser.helperApps.neverAsk.saveToDisk": "application/pdf,application/zip,image/png",
     "pdfjs.disabled": true,
     "browser.shell.checkDefaultBrowser": false,
     "browser.startup.homepage_override.mstone": "ignore",

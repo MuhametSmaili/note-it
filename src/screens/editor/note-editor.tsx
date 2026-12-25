@@ -96,6 +96,7 @@ function NoteEditorView({ note, autofocus, onDeleted }: NoteEditorViewProps) {
           typewriterMode={typewriterMode}
           canDelete={editing.noteId !== null || !isEmpty}
           embedImages={images.embedImages}
+          readImage={notes.attachments.read}
         />
       )}
       {editing.feedback?.kind === "error" ? (

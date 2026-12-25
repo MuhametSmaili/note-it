@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { readFile, readdir, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { strFromU8, unzipSync } from "fflate";
 import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { richNote } from "../../test/fixtures/rich-note";
@@ -396,5 +397,29 @@ describe.each([
     } finally {
       await loading.destroy();
     }
+  });
+
+  it("downloads a Markdown ZIP with the note images", async () => {
+    await openEditor({ currentNote: richNote, notes: [richNote] });
+    await waitFor(page, "document.querySelector('[contenteditable=\"true\"] h2')");
+
+    await chooseFromMore(page, "Download note as Markdown");
+
+    const archive = await waitForDownload("Legacy heading.zip", (contents) => contents.includes("PK\u0003\u0004"));
+    const entries = unzipSync(new Uint8Array(archive));
+    const markdown = entries["Legacy heading.md"];
+    if (!markdown) throw new Error("Missing Markdown entry.");
+    const text = strFromU8(markdown);
+    const images = Object.keys(entries).filter((name) => name.startsWith("assets/"));
+    expect(images).toHaveLength(1);
+    const imageName = images[0];
+    if (!imageName) throw new Error("Missing image entry.");
+    expect(imageName).toMatch(/^assets\/[\w-]+\.png$/);
+    expect(text).toContain("## Legacy heading");
+    expect(text).toContain("<u>***Styled text***</u>");
+    expect(text).toContain("[a link](https://example.com/)");
+    expect(text).toContain("const saved = true;");
+    expect(text).toContain(`![Saved image](${imageName})`);
+    expect(entries[imageName]?.subarray(0, 8)).toEqual(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]));
   });
 });
