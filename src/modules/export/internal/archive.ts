@@ -18,6 +18,15 @@ function imageExtension(type: string): string {
   return imageExtensions.get(subtype) ?? subtype.replaceAll(/[^a-z0-9]+/g, "-");
 }
 
+const twoDigits = (value: number): string => String(value).padStart(2, "0");
+
+/** Name the archive by its local date and time, as `noteit-2026-12-26-14-05.zip`, so several exports a day differ. */
+function archiveFilename(date: Date): string {
+  const day = [date.getMonth() + 1, date.getDate(), date.getHours(), date.getMinutes()].map(twoDigits).join("-");
+
+  return `noteit-${date.getFullYear()}-${day}.zip`;
+}
+
 type ImageFile = { readonly path: string; readonly bytes: Uint8Array };
 
 /**
@@ -58,7 +67,7 @@ async function readImages(
 export async function createMarkdownArchive({
   notes,
   readImage,
-  name,
+  date,
 }: MarkdownArchiveOptions): Promise<MarkdownArchive> {
   if (notes.length === 0) throw new Error("Choose at least one note to export.");
 
@@ -78,7 +87,5 @@ export async function createMarkdownArchive({
 
   for (const image of images.values()) if (image) files[image.path] = [image.bytes, { level: 0 }];
 
-  const archiveName = safeName(name ?? (notes.length === 1 ? (notes[0]?.title ?? "") : "notes"));
-
-  return { filename: `${archiveName}.zip`, blob: new Blob([zipSync(files)], { type: "application/zip" }) };
+  return { filename: archiveFilename(date), blob: new Blob([zipSync(files)], { type: "application/zip" }) };
 }

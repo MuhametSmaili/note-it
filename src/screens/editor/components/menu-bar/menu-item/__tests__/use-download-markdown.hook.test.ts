@@ -36,7 +36,7 @@ it("downloads the click-time snapshot as an archive and ignores later edits", as
 
     const call = saved.downloadBlob.mock.calls[0];
     if (!call) throw new Error("Missing download call.");
-    expect(call[0]).toBe("Snapshot.zip");
+    expect(call[0]).toMatch(/^noteit-\d{4}(?:-\d{2}){4}\.zip$/);
     expect(await readEntry(call[1], "Snapshot.md")).toBe("## Snapshot\n\n**Text**\n");
     await waitFor(() => expect(result.current.isDownloading).toBe(false));
   } finally {

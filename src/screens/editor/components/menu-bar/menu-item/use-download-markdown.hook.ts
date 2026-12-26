@@ -9,7 +9,11 @@ async function downloadMarkdown(editor: Editor, readImage: ExportImageReader) {
   const title = noteTitle(content);
 
   const { createMarkdownArchive } = await import("@modules/export");
-  const { filename, blob } = await createMarkdownArchive({ notes: [{ title, content }], readImage });
+  const { filename, blob } = await createMarkdownArchive({
+    notes: [{ title, content }],
+    readImage,
+    date: new Date(),
+  });
 
   downloadBlob(filename, blob);
 }

@@ -18,6 +18,6 @@ export type MarkdownArchive = {
 export type MarkdownArchiveOptions = {
   readonly notes: readonly MarkdownExportNote[];
   readonly readImage: ExportImageReader;
-  /** The archive name without `.zip`. Defaults to the note title, or `notes` for several notes. */
-  readonly name?: string;
+  /** The date and time in the archive name, `noteit-YYYY-MM-DD-hh-mm.zip`, in local time. */
+  readonly date: Date;
 };

@@ -8,6 +8,7 @@ const pngBytes = Uint8Array.from(
   (char) => char.codePointAt(0) ?? 0,
 );
 const png = new Blob([pngBytes], { type: "image/png" });
+const date = new Date(2026, 11, 26, 14, 5);
 
 const paragraph = (...content: object[]) => ({ type: "paragraph", content });
 const text = (value: string, marks?: object[]) => ({ type: "text", text: value, ...(marks ? { marks } : {}) });
@@ -48,9 +49,9 @@ it("writes Markdown and packaged images into one archive for a rich note", async
     image("https://example.com/pic.png", "Remote"),
   );
 
-  const archive = await createMarkdownArchive({ notes: [{ title: "My note", content }], readImage });
+  const archive = await createMarkdownArchive({ notes: [{ title: "My note", content }], readImage, date });
 
-  expect(archive.filename).toBe("My note.zip");
+  expect(archive.filename).toBe("noteit-2026-12-26-14-05.zip");
   const files = await unzip(archive.blob);
   expect(Object.keys(files).toSorted()).toEqual(["My note.md", "assets/a.png", "assets/inline-3.png"]);
   expect(files["assets/a.png"]).toEqual(pngBytes);
@@ -119,6 +120,7 @@ it("formats blocks, lists, code, and escaped text as valid Markdown", async () =
   const archive = await createMarkdownArchive({
     notes: [{ title: "Formatting", content }],
     readImage: async () => undefined,
+    date,
   });
 
   expect(await readMarkdown(archive.blob, "Formatting.md")).toBe(
@@ -158,7 +160,11 @@ it("formats blocks, lists, code, and escaped text as valid Markdown", async () =
 it("reads legacy HTML content with the shared schema", async () => {
   const content = "<h3>Old note</h3><p><strong>Bold</strong> and <u>under</u></p><ul><li><p>Item</p></li></ul>";
 
-  const archive = await createMarkdownArchive({ notes: [{ title: "Old", content }], readImage: async () => undefined });
+  const archive = await createMarkdownArchive({
+    notes: [{ title: "Old", content }],
+    readImage: async () => undefined,
+    date,
+  });
 
   expect(await readMarkdown(archive.blob, "Old.md")).toBe("### Old note\n\n**Bold** and <u>under</u>\n\n- Item\n");
 });
@@ -175,9 +181,10 @@ it("puts several notes next to one assets folder and shares equal images", async
       { title: "assets", content: doc(paragraph(text("Third"))) },
     ],
     readImage,
+    date,
   });
 
-  expect(archive.filename).toBe("notes.zip");
+  expect(archive.filename).toBe("noteit-2026-12-26-14-05.zip");
   const files = await unzip(archive.blob);
   expect(Object.keys(files).toSorted()).toEqual([
     "Plan Q1 Q2.md",
@@ -204,9 +211,8 @@ it.each([
 ])("makes a safe file name from the title %j", async (title, expected) => {
   const notes = [{ title, content: doc(paragraph(text("Text"))) }];
 
-  const archive = await createMarkdownArchive({ notes, readImage: async () => undefined });
+  const archive = await createMarkdownArchive({ notes, readImage: async () => undefined, date });
 
-  expect(archive.filename).toBe(`${expected}.zip`);
   expect(Object.keys(await unzip(archive.blob))).toEqual([`${expected}.md`]);
 });
 
@@ -274,13 +280,25 @@ it.each([
   const archive = await createMarkdownArchive({
     notes: [{ title: "Note", content: doc(...content) }],
     readImage: async () => undefined,
+    date,
   });
 
   expect(await readMarkdown(archive.blob, "Note.md")).toBe(`${expected}\n`);
 });
 
+it.each([
+  [new Date(2026, 11, 26, 23, 59), "noteit-2026-12-26-23-59.zip"],
+  [new Date(2027, 0, 5, 0, 0), "noteit-2027-01-05-00-00.zip"],
+])("names the archive by the local date and time %s", async (day, expected) => {
+  const notes = [{ title: "Note", content: doc(paragraph(text("Text"))) }];
+
+  const archive = await createMarkdownArchive({ notes, readImage: async () => undefined, date: day });
+
+  expect(archive.filename).toBe(expected);
+});
+
 it("rejects an empty export and reports image read failures", async () => {
-  await expect(createMarkdownArchive({ notes: [], readImage: async () => undefined })).rejects.toThrow(
+  await expect(createMarkdownArchive({ notes: [], readImage: async () => undefined, date })).rejects.toThrow(
     "Choose at least one note to export.",
   );
   const failure = new Error("Image store failed");
@@ -290,6 +308,7 @@ it("rejects an empty export and reports image read failures", async () => {
       readImage: async () => {
         throw failure;
       },
+      date,
     }),
   ).rejects.toBe(failure);
 });
@@ -302,6 +321,7 @@ it("exports the description of a stored image that cannot be read", async () => 
   const archive = await createMarkdownArchive({
     notes: [{ title: "Damaged", content: doc(image("attachment:a", "Chart"), paragraph(text("Text"))) }],
     readImage: async () => damaged,
+    date,
   });
 
   expect(Object.keys(await unzip(archive.blob))).toEqual(["Damaged.md"]);

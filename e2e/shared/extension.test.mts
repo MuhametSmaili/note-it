@@ -90,6 +90,8 @@ describe.each([
       .toBe(true);
     return readFile(file);
   };
+  const findMarkdownArchive = async () =>
+    (await readdir(browser.downloads)).find((name) => /^noteit-\d{4}(?:-\d{2}){4}\.zip$/.test(name));
   const readNotes = () => browser.evaluate(control, "return noteItTestStorage.notes();");
   const readStoredNotes = async () =>
     JSON.parse(JSON.stringify(await readNotes()).replaceAll(/attachment:[\w-]+/g, "attachment:ID")) as unknown;
@@ -405,7 +407,10 @@ describe.each([
 
     await chooseFromMore(page, "Download note as Markdown");
 
-    const archive = await waitForDownload("Legacy heading.zip", (contents) => contents.includes("PK\u0003\u0004"));
+    await expect.poll(findMarkdownArchive, { timeout: 20_000 }).toBeDefined();
+    const archiveName = (await findMarkdownArchive()) ?? "";
+
+    const archive = await waitForDownload(archiveName, (contents) => contents.includes("PK\u0003\u0004"));
     const entries = unzipSync(new Uint8Array(archive));
     const markdown = entries["Legacy heading.md"];
     if (!markdown) throw new Error("Missing Markdown entry.");
