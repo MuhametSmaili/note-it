@@ -11,7 +11,7 @@ const distanceFromMiddle = (page: Page) =>
   });
 
 const moveToLine = async (page: Page, line: number) => {
-  await page.keyboard.press("ControlOrMeta+Home");
+  await page.keyboard.press(shortcuts.noteStart);
   for (let step = 1; step < line; step++) await page.keyboard.press("ArrowDown");
 };
 
@@ -48,7 +48,7 @@ test("brings the last line up to the middle while typing", async ({ page, servic
   await seedStorage(serviceWorker);
   await openEditor(page, extensionUrl, 60);
   await page.keyboard.press(shortcuts.typewriterMode);
-  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press(shortcuts.noteEnd);
 
   await page.keyboard.type(" and more");
 
@@ -83,7 +83,7 @@ test("turns off with the same shortcut and keeps the line in view", async ({ pag
   await seedStorage(serviceWorker);
   await openEditor(page, extensionUrl, 60);
   await page.keyboard.press(shortcuts.typewriterMode);
-  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press(shortcuts.noteEnd);
   await expect.poll(() => distanceFromMiddle(page)).toBeLessThanOrEqual(1);
 
   await page.keyboard.press(shortcuts.typewriterMode);

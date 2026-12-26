@@ -102,7 +102,7 @@ test("Esc closes an open slash menu and stays in focus mode", async ({ page, ser
 test("keeps the line being typed above the exit button", async ({ page, serviceWorker, extensionUrl }) => {
   await seedStorage(serviceWorker);
   await openEditor(page, extensionUrl, 40);
-  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press(shortcuts.noteEnd);
 
   await page.keyboard.press(shortcuts.focusMode);
 

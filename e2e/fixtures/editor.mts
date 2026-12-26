@@ -1,8 +1,16 @@
 import type { Page } from "@playwright/test";
 
+const isMac = process.platform === "darwin";
+
+/**
+ * Keyboard shortcuts of the editor. On macOS the caret goes to the start or end of the note with Cmd+Up and
+ * Cmd+Down: Chromium does not move it for Cmd+Home and Cmd+End there.
+ */
 export const shortcuts = {
   focusMode: "ControlOrMeta+Shift+KeyF",
   typewriterMode: "ControlOrMeta+Alt+KeyT",
+  noteStart: isMac ? "Meta+ArrowUp" : "Control+Home",
+  noteEnd: isMac ? "Meta+ArrowDown" : "Control+End",
 };
 
 export async function openEditor(page: Page, extensionUrl: string, lines = 0) {
