@@ -1,5 +1,5 @@
 import { expect, seedStorage, test } from "./fixtures/extension.mts";
-import { caretRect, openEditor } from "./fixtures/editor.mts";
+import { caretRect, openEditor, shortcuts } from "./fixtures/editor.mts";
 
 test("autosaves formatted editor changes into a new note", async ({ page, serviceWorker, extensionUrl }) => {
   await seedStorage(serviceWorker);
@@ -47,7 +47,7 @@ test("keeps the last line in view at the end of a long note", async ({ page, ser
   await seedStorage(serviceWorker);
   await openEditor(page, extensionUrl, 60);
 
-  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press(shortcuts.noteEnd);
 
   await expect.poll(async () => (await caretRect(page)).bottom).toBeLessThanOrEqual(600 - 16);
 });
@@ -59,7 +59,7 @@ test("keeps the line being typed clear of the toolbar when moving up", async ({
 }) => {
   await seedStorage(serviceWorker);
   const editor = await openEditor(page, extensionUrl, 60);
-  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press(shortcuts.noteEnd);
   const note = await editor.boundingBox();
 
   for (let line = 0; line < 30; line++) await page.keyboard.press("ArrowUp");

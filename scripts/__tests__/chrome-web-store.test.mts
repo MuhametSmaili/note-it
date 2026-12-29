@@ -76,7 +76,7 @@ it("reports Google's upload rejection without exposing the access token or contr
     "message",
     "Chrome Web Store upload failed (HTTP 400): INVALID_ARGUMENT: Invalid package. Check the additional details. " +
       'Details: [{"@type":"type.googleapis.com/google.rpc.BadRequest",' +
-      '"fieldViolations":[{"field":"manifest","description":"Invalid manifest field.\\nRequest token: [redacted]"}]}]',
+      String.raw`"fieldViolations":[{"field":"manifest","description":"Invalid manifest field.\nRequest token: [redacted]"}]}]`,
   );
   expect(google).toHaveBeenCalledTimes(2);
 });

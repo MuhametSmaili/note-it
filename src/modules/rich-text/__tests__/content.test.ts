@@ -1,4 +1,4 @@
-import { readEditorDocument, readNoteContent, renderNoteContent } from "../index";
+import { readEditorDocument, readNoteContent, readNoteDocument, renderNoteContent } from "../index";
 
 const stored = () => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Stored" }] }] });
 
@@ -35,4 +35,20 @@ it("draws a stored image without a source, so the view can load it", () => {
 
   expect(image).not.toHaveAttribute("src");
   expect(image).toHaveAttribute("data-attachment", "attachment:a");
+});
+
+it("reads legacy HTML as an editor document with only supported content", () => {
+  const content = readNoteDocument("<h2>Legacy</h2><p><strong>Text</strong><script>alert(1)</script></p>");
+
+  expect(content.type).toBe("doc");
+  expect(content.content).toEqual([
+    { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Legacy" }] },
+    { type: "paragraph", content: [{ type: "text", text: "Text", marks: [{ type: "bold" }] }] },
+  ]);
+});
+
+it("returns a valid stored document without a copy", () => {
+  const content = stored();
+
+  expect(readNoteDocument(content)).toBe(content);
 });

@@ -101,6 +101,17 @@ export function readEditorDocument(value: unknown): JSONContent {
   return structuredClone(content);
 }
 
+/**
+ * Read stored content as an editor document. Legacy HTML is parsed with the shared schema, so the result contains
+ * only supported nodes and marks. A valid JSON document is returned without a copy.
+ */
+export function readNoteDocument(value: unknown): JSONContent {
+  const content = readNoteContent(value);
+  if (typeof content !== "string") return content;
+
+  return readEditorDocument(createDocument(content, schema).toJSON());
+}
+
 /** Return the first line of text. Use a fallback name for a document with only images or no content. */
 export function noteTitle(content: JSONContent): string {
   const document = schema.nodeFromJSON(content);

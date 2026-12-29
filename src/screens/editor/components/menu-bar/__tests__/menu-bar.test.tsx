@@ -7,6 +7,7 @@ import { lastLayoutStep, toolbarLayout } from "../toolbar-layout";
 const toolbar = vi.hoisted(() => ({
   step: 0,
   download: vi.fn<() => void>(),
+  downloadMarkdown: vi.fn<() => void>(),
   screenshot: vi.fn<() => void>(),
 }));
 
@@ -16,6 +17,9 @@ vi.mock("../toolbar-layout", async (importOriginal) => ({
 }));
 vi.mock("../menu-item/use-download-note.hook", () => ({
   useDownloadNote: () => ({ isDownloading: false, download: toolbar.download }),
+}));
+vi.mock("../menu-item/use-download-markdown.hook", () => ({
+  useDownloadMarkdown: () => ({ isDownloading: false, download: toolbar.downloadMarkdown }),
 }));
 vi.mock("../menu-item/screenshot-area", () => ({
   ScreenshotArea: () => (
@@ -36,6 +40,7 @@ const renderMenuBar = ({ onDelete = vi.fn<() => void>(), canDelete = true } = {}
       onEnterFocusMode={vi.fn<() => void>()}
       typewriterMode={{ on: false, toggle: vi.fn<() => void>() }}
       canDelete={canDelete}
+      readImage={vi.fn<() => Promise<Blob | undefined>>()}
     />,
   );
 
@@ -208,13 +213,23 @@ it("keeps the writing modes, download and delete in the More menu", () => {
   const items = within(menu).getAllByRole("menuitem");
   const typewriter = within(menu).getByRole("menuitemcheckbox", { name: "Typewriter mode" });
 
-  expect(items).toHaveLength(3);
+  expect(items).toHaveLength(4);
   expect(items[0]).toHaveAccessibleName("Focus mode");
   expect(items[0]).toHaveTextContent("Ctrl+Shift+F");
   expect(items[1]).toHaveAccessibleName("Download note as PDF");
-  expect(items[2]).toHaveAccessibleName("Delete note");
+  expect(items[2]).toHaveAccessibleName("Download note as Markdown");
+  expect(items[3]).toHaveAccessibleName("Delete note");
   expect(typewriter).toHaveTextContent("Ctrl+Alt+T");
   expect(screen.getByRole("button", { name: "Take screenshot" })).toBeVisible();
+});
+
+it("downloads the note as Markdown from the More menu", () => {
+  renderMenuBar();
+
+  const menu = openMore();
+  fireEvent.click(within(menu).getByRole("menuitem", { name: "Download note as Markdown" }));
+
+  expect(toolbar.downloadMarkdown).toHaveBeenCalledOnce();
 });
 
 it("moves tools into the More menu and keeps their state", () => {
@@ -247,13 +262,16 @@ it("moves through the More menu with the keyboard and closes on Escape", () => {
   pressKey("ArrowDown");
   const fourth = document.activeElement;
   pressKey("ArrowDown");
+  const fifth = document.activeElement;
+  pressKey("ArrowDown");
   const wrapped = document.activeElement;
   pressKey("Escape");
 
   expect(first).toHaveAccessibleName("Focus mode");
   expect(second).toHaveAccessibleName("Typewriter mode");
   expect(third).toHaveAccessibleName("Download note as PDF");
-  expect(fourth).toHaveAccessibleName("Delete note");
+  expect(fourth).toHaveAccessibleName("Download note as Markdown");
+  expect(fifth).toHaveAccessibleName("Delete note");
   expect(wrapped).toBe(first);
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();

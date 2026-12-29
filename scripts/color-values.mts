@@ -63,7 +63,7 @@ function styleProperty(node: ESTree.StringLiteral | ESTree.TemplateLiteral) {
     if (parent.type === "JSXAttribute" && parent.name.type === "JSXIdentifier") {
       const name = parent.name.name;
       if (classAttributes.has(name)) return "className";
-      if (name === "style") return property.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+      if (name === "style") return property.replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
       return /^(?:color|fill|stroke|stopColor|floodColor|lightingColor)$/.test(name) ? "color" : null;
     }
     if (parent.type === "CallExpression" && parent.callee.type === "Identifier" && parent.callee.name === "clsx") {

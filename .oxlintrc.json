@@ -33,7 +33,13 @@
     "max-depth": ["error", 4],
     "max-params": ["error", 3],
     "complexity": ["error", 20],
+    "max-lines-per-function": ["error", { "max": 80, "skipBlankLines": true, "skipComments": true }],
     "no-else-return": "error",
+    "no-nested-ternary": "error",
+    "default-param-last": "error",
+    "unicorn/prefer-at": "error",
+    "unicorn/prefer-string-raw": "error",
+    "unicorn/prefer-string-replace-all": "error",
     "react/jsx-pascal-case": "error",
     "id-match": [
       "error",
@@ -84,6 +90,18 @@
     "typescript/consistent-type-imports": "error"
   },
   "overrides": [
+    {
+      "files": ["**/*.tsx"],
+      "rules": {
+        "max-lines-per-function": ["error", { "max": 150, "skipBlankLines": true, "skipComments": true }]
+      }
+    },
+    {
+      "files": ["**/__tests__/**", "**/*.test.*", "e2e/**", "test/**", "**/*.config.*"],
+      "rules": {
+        "max-lines-per-function": "off"
+      }
+    },
     {
       "files": ["src/**/*.{ts,tsx}"],
       "rules": {

@@ -40,14 +40,14 @@ async function storeErrorDetail(response: Response, token: string): Promise<stri
     .filter(Boolean)
     .join(": ")
     .replaceAll(token, "[redacted]")
-    .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ")
+    .replaceAll(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ")
     .trim()
     .slice(0, 500);
 
   if (!("details" in error) || !Array.isArray(error.details) || error.details.length === 0) return detail;
   const structured = JSON.stringify(error.details)
     .replaceAll(token, "[redacted]")
-    .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ")
+    .replaceAll(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ")
     .slice(0, 4_000);
   return [detail, `Details: ${structured}`].filter(Boolean).join(" ");
 }
