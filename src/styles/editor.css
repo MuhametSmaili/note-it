@@ -48,16 +48,15 @@
   margin-top: var(--editor-paragraph-spacing, 2px);
 }
 
-.ProseMirror.ProseMirror-focused {
-  border: none;
-  focus: none;
-}
-
-.ProseMirror code {
+.ProseMirror pre code {
   display: block;
   width: 100%;
   padding: 1rem;
-  @apply rounded-sm bg-acent text-light;
+  @apply rounded-sm bg-acent text-code;
+}
+
+.ProseMirror :not(pre) > code {
+  @apply rounded-xs bg-light box-decoration-clone px-1;
 }
 
 .ProseMirror img {
@@ -70,6 +69,11 @@
 
 .ProseMirror ol {
   @apply list-decimal pl-7;
+}
+
+.ProseMirror hr {
+  margin: calc(var(--editor-paragraph-spacing, 2px) + 8px) 0;
+  @apply border-primary;
 }
 
 .ProseMirror blockquote {

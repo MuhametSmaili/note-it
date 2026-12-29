@@ -6,6 +6,7 @@ import { platform } from "@platform/extension";
 type StorageChange<T> = T | ((current: T) => T);
 
 const cache: LocalStorage = { settings: defaultSettings };
+const saved: LocalStorage = { settings: defaultSettings };
 const listeners = new Map<keyof LocalStorage, Set<() => void>>();
 const revisions = new Map<keyof LocalStorage, number>();
 const writes = new Map<keyof LocalStorage, Promise<void>>();
@@ -16,10 +17,15 @@ const publish = <K extends keyof LocalStorage>(key: K, value: LocalStorage[K]) =
   listeners.get(key)?.forEach((listener) => listener());
 };
 
+const publishSaved = <K extends keyof LocalStorage>(key: K, value: LocalStorage[K]) => {
+  saved[key] = value;
+  publish(key, value);
+};
+
 const refresh = async (key: keyof LocalStorage, isActive: () => boolean) => {
   const revision = revisions.get(key);
   const value = await localStorage.get(key);
-  if (isActive() && revisions.get(key) === revision && !writes.has(key)) publish(key, value);
+  if (isActive() && revisions.get(key) === revision && !writes.has(key)) publishSaved(key, value);
 };
 
 const write = <K extends keyof LocalStorage>(key: K, value: LocalStorage[K]) => {
@@ -64,13 +70,13 @@ export function useStorage<K extends keyof LocalStorage>(
   const value = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   const setValue = useCallback(
     async (change: StorageChange<LocalStorage[K]>) => {
-      const previous = cache[key];
-      const next = typeof change === "function" ? change(previous) : change;
+      const next = typeof change === "function" ? change(cache[key]) : change;
       publish(key, next);
       try {
         await write(key, next);
+        saved[key] = next;
       } catch (error) {
-        if (cache[key] === next) publish(key, previous);
+        if (cache[key] === next) publish(key, saved[key]);
         throw error;
       }
     },
@@ -82,7 +88,7 @@ export function useStorage<K extends keyof LocalStorage>(
 
 export async function preloadSettings(): Promise<void> {
   try {
-    publish("settings", await localStorage.get("settings"));
+    publishSaved("settings", await localStorage.get("settings"));
   } catch (error) {
     console.error("Cannot load settings:", error);
   }
