@@ -75,7 +75,7 @@ jobs:
             --pattern "$archive" --pattern SHA256SUMS --dir "$RUNNER_TEMP/chrome-release"
       - name: Authenticate to Google Cloud
         id: store-auth
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77
         with:
           workload_identity_provider: ${{ vars.CHROME_WEB_STORE_IDENTITY_PROVIDER }}
           service_account: ${{ vars.CHROME_WEB_STORE_SERVICE_ACCOUNT }}
