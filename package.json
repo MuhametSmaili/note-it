@@ -44,7 +44,7 @@
   },
   "dependencies": {
     "@floating-ui/dom": "1.8.1",
-    "@fontsource-variable/newsreader": "5.3.1",
+    "@fontsource-variable/newsreader": "6.0.2",
     "@fontsource/ibm-plex-mono": "6.0.1",
     "@tiptap/core": "3.35.3",
     "@tiptap/extension-image": "3.35.3",
