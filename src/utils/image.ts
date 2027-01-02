@@ -18,7 +18,7 @@ export function imageToBlob(imageURL: string, cropArea: CropArea): Promise<Blob>
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
 
-  img.crossOrigin = "";
+  img.crossOrigin = "anonymous";
 
   return new Promise((resolve, reject) => {
     img.addEventListener("load", () => {
