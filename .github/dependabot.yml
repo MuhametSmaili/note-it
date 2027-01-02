@@ -17,10 +17,10 @@ updates:
           - "minor"
           - "patch"
     ignore:
-      # @vitejs/plugin-react supports oxc-transform-react <0.157.0.
+      # @vitejs/plugin-react 6.4.0 supports oxc-transform-react >=0.152.0 <0.165.0.
       # Revisit when the plugin's peer range includes newer versions.
       - dependency-name: "oxc-transform-react"
-        versions: [">=0.157.0"]
+        versions: [">=0.165.0"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
